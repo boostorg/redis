@@ -9,7 +9,7 @@
 #include <boost/redis/error.hpp>
 #include <boost/redis/request.hpp>
 #include <boost/redis/resp3/node.hpp>
-#include <boost/redis/resp3/parser.hpp>
+#include <boost/redis/resp3/experimental/parser.hpp>
 #include <boost/redis/resp3/type.hpp>
 #include <boost/redis/response.hpp>
 #include <boost/system/error_code.hpp>
@@ -94,16 +94,14 @@ write_to_resp(
    auto adapter = boost_redis_adapt(resp);
    auto const size = parts.size();
    parser p;
-
-   std::string tmp; // Remove once we have an incremental parser
    for (auto i = 0u; i < size; ++i) {
-      tmp += parts.at(i);
-      auto const res = parse(p, tmp, adapter, ec);
+      auto const res = parse(p, parts.at(i), adapter, ec);
       if (ec) {
          return {};
       }
       // True only for the last element.
       BOOST_TEST(((i + 1) == size) == res);
+      p.rewind();
    }
 
    return resp;
@@ -223,6 +221,12 @@ void test_adapter_big_number()
       auto const msg = "(-123456789123456789123456789\r\n"sv;
       response<Value> resp = Value {"-123456789123456789123456789"};
       check_all_partitions(msg, resp);
+   }
+
+   {
+      using Value = std::string;
+      auto const msg = "(-12345abc6789\r\n"sv;
+      check_all_partitions(msg, response<Value>{}, error::not_a_number);
    }
 }
 

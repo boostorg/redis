@@ -64,23 +64,20 @@ void check_resp3_to_nodes(test_data_elem const& data)
    parser p;
 
    auto iter = data.parts.begin();
-   std::string msg;
 
    // Passes the message parts to the adapter until parse() returns true i.e.
    // it is either done or an error ocurrs.
    for (;;) {
       BOOST_ASSERT(iter != data.parts.end());
 
-      // Temporary: The current parser requires the whole string to be
-      // available in the buffer until parsing is complete. This can be dropped
-      // once the incremental parsing is implemented i.e. pass the parts
-      // directly to the parse function.
-      msg += *iter++;
+      p.rewind();
 
-      if (parse(p, msg, recv, ec))
+      //std::cout << std::string_view{msg} << std::endl;
+      if (parse(p, *iter, recv, ec))
          break;
 
       BOOST_ASSERT(!ec);
+      iter++;
    }
 
    // Checks whether the input message resulted in the expected sequence of
@@ -162,10 +159,9 @@ std::vector<test_data_elem> const test_data
   , {error::empty_field}
   }
 
-// Bug: The parser should report this is not a number.
 , { {{":42d9\r\n"}}
-  , { {type::number, 0, 0, "42d9"}}
   , {}
+  , {error::not_a_number}
   }
 
 , { { {":-42\r\n"}}
@@ -174,7 +170,15 @@ std::vector<test_data_elem> const test_data
   }
 
 , { {{":1234"}, {"56789\r\n"}}
-  , { {type::number, 0, 0, "123456789"}}
+  , { {type::number, parser::unknown_size, 0LL,  "1234"}
+    , {type::number,                 0ULL, 0LL, "56789"}}
+  , {}
+  }
+
+// type::streamed_string
+
+, { { {"$?\r\n"}}
+  , { {type::streamed_string, 0, 0, ""} }
   , {}
   }
 
@@ -193,12 +197,14 @@ std::vector<test_data_elem> const test_data
   }
 
 , { {{"$0\r"}, {"\n\r"}, {"\n"}}
-  , { {type::blob_string, 0, 0, ""} }
+  , { {type::blob_string, 1, 0, ""}
+    , {type::blob_string, 0, 0, ""}}
   , {}
   }
 
 , { {{"$11\r\nhello"}, {" world\r\n<ignore>"}}
-  , { {type::blob_string, 0, 0,  "hello world"} }
+  , { {type::blob_string, 8, 0,  "hello"}
+    , {type::blob_string, 0, 0, " world"} }
   , {}
   }
 
@@ -208,17 +214,21 @@ std::vector<test_data_elem> const test_data
   }
 
 , { {{"$11\r\nboos"}, {"t.redi"}, {"s\r\n"}}
-  , { {type::blob_string, 0, 0,   "boost.redis"} }
+  , { {type::blob_string, 9, 0,   "boos"}
+    , {type::blob_string, 3, 0, "t.redi"}
+    , {type::blob_string, 0, 0,      "s"} }
   , {}
   }
 
 , { {{"$5\r\nboost\r"}, {"\n<ignore>"}}
-  , { {type::blob_string, 0, 0, "boost"} }
+  , { {type::blob_string, 1, 0, "boost"}
+    , {type::blob_string, 0, 0,      ""} }
   , {}
   }
 
 , { {{"$1"}, {"4\r"}, {"\n"}, {"aaaaaaaaaaaaaa\r\n"}}
-  , { {type::blob_string,  0, 0, "aaaaaaaaaaaaaa"} }
+  , { {type::blob_string, 16, 0, ""}
+    , {type::blob_string,  0, 0, "aaaaaaaaaaaaaa"} }
   , {}
   }
 
@@ -303,30 +313,32 @@ std::vector<test_data_elem> const test_data
   }
 
 , { {{"+abcdefg\r"}, {"\n"}}
-  , { {type::simple_string,   0, 0, "abcdefg"} }
+  , { {type::simple_string, parser::unknown_size, 0, "abcdefg"}
+    , {type::simple_string,                    0, 0,        ""}}
   , {}
   }
 
 , { {{"+ab\r"}, {"cd\r\n"}}
-  , { {type::simple_string, 0, 0, "ab\rcd"} } // BUG (known), should be ab\r.
+  , { {type::simple_string, parser::unknown_size, 0, "ab"} // BUG (known), should be ab\r.
+    , {type::simple_string,                    0, 0, "cd"} }
   , {}
   }
 
 // type::set
 
 , { {{"~2\r\n+one\r\n:42\r\n"}}
-  , { {          type::set, 2, 0,    ""}
-    , {type::simple_string, 0, 1, "one"}
-    , {       type::number, 0, 1,  "42"} }
+  , { {          type::set,  2, 0,    ""}
+    , {type::simple_string,  0, 1, "one"}
+    , {       type::number,  0, 1,  "42"} }
   , {}
   }
 
 , { {{"~2\r\n~2\r\n+one\r\n:42\r\n:42\r\n"}}
-  , { {          type::set, 2, 0,    ""}
-    , {          type::set, 2, 1,    ""}
-    , {type::simple_string, 0, 2, "one"}
-    , {       type::number, 0, 2,  "42"}
-    , {       type::number, 0, 1,  "42"} }
+  , { {          type::set,  2, 0,    ""}
+    , {          type::set,  2, 1,    ""}
+    , {type::simple_string,  0, 2, "one"}
+    , {       type::number,  0, 2,  "42"}
+    , {       type::number,  0, 1,  "42"} }
   , {}
   }
 
@@ -342,11 +354,13 @@ std::vector<test_data_elem> const test_data
 // type::map
 
 , { { {"%2\r\n+"}, {"a"}, {"b\r\n+cd\r\n+ef\r\n+gh\r\n"}}
-  , { {type::map,            2, 0,     ""}
-    , {type::simple_string,  0, 1,   "ab"}
-    , {type::simple_string,  0, 1,   "cd"}
-    , {type::simple_string,  0, 1,   "ef"}
-    , {type::simple_string,  0, 1,   "gh"}}
+  , { {type::map,                                  2, 0,     ""}
+    , {type::simple_string,  parser::unknown_size, 1,     ""}
+    , {type::simple_string,  parser::unknown_size, 1,    "a"}
+    , {type::simple_string,                        0, 1,    "b"}
+    , {type::simple_string,                        0, 1,   "cd"}
+    , {type::simple_string,                        0, 1,   "ef"}
+    , {type::simple_string,                        0, 1,   "gh"}}
   , {}
   }
 
@@ -371,6 +385,7 @@ std::vector<test_data_elem> const test_data
 
 , { { {"%1\r\n", ":", "123\r\n:456\r\n"} }
   , { {type::map,                        1, 0,       ""}
+    , {type::number,  parser::unknown_size, 1,       ""}
     , {type::number,                        0, 1, "123"}
     , {type::number,                        0, 1, "456"} }
   , {}
