@@ -859,7 +859,8 @@ private:
          return;
 
       auto const distance = std::distance(channels_begin, channels_end);
-      resp3::add_header(payload_, resp3::type::array, 1 + distance);
+      BOOST_ASSERT(distance >= 0);
+      resp3::add_header(payload_, resp3::type::array, 1 + static_cast<std::size_t>(distance));
       resp3::add_bulk(payload_, cmd);
 
       for (; channels_begin != channels_end; ++channels_begin)

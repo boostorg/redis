@@ -16,6 +16,8 @@
 #include <vector>
 
 #include "print_node.hpp"
+#include "sansio_utils.hpp"
+#include "std_operators.hpp"
 
 using namespace boost::redis;
 
@@ -25,62 +27,9 @@ using boost::system::error_code;
 using resp3::node;
 using resp3::type;
 using resp3::node_view;
+using resp3::parse;
 
 namespace resp3 = boost::redis::resp3;
-
-template <class Container>
-std::ostream& print_container(std::ostream& os, Container const& cont)
-{
-   if (cont.empty()) {
-      os << "{}";
-      return os;
-   }
-
-   auto begin = cont.begin();
-   auto end = cont.end();
-
-   os << "{";
-
-   while (begin != end) {
-      auto tmp = begin; // Workaround to deal with forward iterators only.
-      if (++tmp == end)
-         break;
-
-      os << *begin << ", ";
-      ++begin;
-   }
-
-   os << *begin << "}";
-   return os;
-}
-
-namespace std
-{
-
-std::ostream& operator<<(std::ostream& os, std::string_view const& elem)
-{
-   os << '"';
-   for (auto const c: elem) {
-      if (c == '\r') {
-         os << "\\r";
-      } else if (c == '\n') {
-         os << "\\n";
-      } else {
-         os << c;
-      }
-   }
-   os << '"';
-
-   return os;
-}
-
-template <class T>
-std::ostream& operator<<(std::ostream& os, std::vector<T> const& v)
-{
-   return print_container(os, v);
-}
-
-}
 
 namespace {
 

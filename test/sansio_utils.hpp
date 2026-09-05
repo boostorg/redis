@@ -1,4 +1,4 @@
-/* Copyright (c) 2018-2025 Marcelo Zimbres Silva (mzimbres@gmail.com)
+/* Copyright (c) Marcelo Zimbres Silva (mzimbres@gmail.com)
  *
  * Distributed under the Boost Software License, Version 1.0. (See
  * accompanying file LICENSE.txt)
@@ -10,6 +10,7 @@
 #include <boost/redis/logger.hpp>
 #include <boost/redis/resp3/flat_tree.hpp>
 #include <boost/redis/resp3/node.hpp>
+#include <boost/redis/response.hpp>
 
 #include <boost/assert/source_location.hpp>
 
@@ -18,8 +19,20 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <set>
+#include <map>
+#include <iostream>
+#include <optional>
 
-namespace boost::redis::detail {
+namespace boost::redis
+{
+
+namespace adapter
+{
+std::ostream& operator<<(std::ostream& os, error const& err);
+}
+
+namespace detail {
 
 class multiplexer;
 
@@ -61,5 +74,7 @@ resp3::flat_tree tree_from_resp3(
    source_location loc = BOOST_CURRENT_LOCATION);
 
 }  // namespace boost::redis::detail
+
+}
 
 #endif  // BOOST_REDIS_TEST_SANSIO_UTILS_HPP
