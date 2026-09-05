@@ -133,7 +133,8 @@ struct from_bulk_impl<std::optional<T>> {
       if (node.data_type == resp3::type::null) {
         op.reset();
       } else {
-         op.emplace(T{});
+         if (!op.has_value())
+            op.emplace(T{});
          converter<T>::apply(op.value(), node, ec);
       }
    }
@@ -150,11 +151,12 @@ void boost_redis_from_bulk(T& t, resp3::basic_node<String> const& node, system::
 template <class Result>
 class general_aggregate {
 private:
-   Result* result_;
+   Result* res_;
+   bool next_is_append_ = false;
 
 public:
    explicit general_aggregate(Result* c = nullptr)
-   : result_(c)
+   : res_(c)
    { }
 
    void on_init() { }
@@ -163,24 +165,48 @@ public:
    template <class String>
    void on_node(resp3::basic_node<String> const& nd, system::error_code&)
    {
-      BOOST_ASSERT_MSG(!!result_, "Unexpected null pointer");
+      BOOST_ASSERT_MSG(!!res_, "Unexpected null pointer");
+
       switch (nd.data_type) {
          case resp3::type::blob_error:
          case resp3::type::simple_error:
-            *result_ = error{
+         {
+            // TODO: Append data instead of overwrite.
+            *res_ = error{
                nd.data_type,
                std::string{std::cbegin(nd.value), std::cend(nd.value)}
             };
-            break;
-         default:
-            if (result_->has_value()) {
-               (**result_).push_back({
-                  nd.data_type,
-                  nd.aggregate_size,
-                  nd.depth,
-                  std::string{std::cbegin(nd.value), std::cend(nd.value)}
-               });
+         } break;
+         //case resp3::type::attribute:
+         case resp3::type::streamed_string_part:
+         case resp3::type::doublean:
+         case resp3::type::big_number:
+         case resp3::type::verbatim_string:
+         case resp3::type::simple_string:
+         case resp3::type::blob_string:
+         {
+            if (!res_->has_value())
+               return;
+
+            if (!std::exchange(next_is_append_, nd.aggregate_size != 0u)) {
+               res_->value().push_back({nd.data_type, 0u, nd.depth, {}});
             }
+
+            res_->value().back().value.append(nd.value.begin(), nd.value.end());
+
+         } break;
+         default:
+         {
+            if (!res_->has_value())
+               return;
+
+            res_->value().push_back({
+               nd.data_type,
+               nd.aggregate_size,
+               nd.depth,
+               std::string{std::cbegin(nd.value), std::cend(nd.value)}
+            });
+         }
       }
    }
 };
@@ -363,48 +389,200 @@ public:
    }
 };
 
+template <class Key, class Value>
+void
+insert_map_key(
+   std::map<Key, Value>& map,
+   typename std::map<Key, Value>::key_type key,
+   typename std::map<Key, Value>::iterator& iter)
+{
+   using mapped_type = typename std::map<Key, Value>::mapped_type;
+
+   // Note: This is an opinionated decision. If the element already exists in
+   // the map we accept the last one.
+   auto const tmp = map.insert_or_assign(std::move(key), mapped_type{});
+   iter = tmp.first;
+}
+
+template <class Key, class Value>
+void
+insert_map_key(
+   std::unordered_map<Key, Value>& map,
+   typename std::unordered_map<Key, Value>::key_type key,
+   typename std::unordered_map<Key, Value>::iterator& iter)
+{
+   using mapped_type = typename std::unordered_map<Key, Value>::mapped_type;
+
+   // Note: This is an opinionated decision. If the element already exists in
+   // the map we accept the last one.
+   auto const tmp = map.insert_or_assign(std::move(key), mapped_type{});
+   iter = tmp.first;
+}
+
+template <class Key, class Value>
+void
+insert_map_key(
+   std::multimap<Key, Value>& map,
+   typename std::multimap<Key, Value>::key_type key,
+   typename std::multimap<Key, Value>::iterator& iter)
+{
+   using mapped_type = typename std::multimap<Key, Value>::mapped_type;
+
+   // Note: This is an opinionated decision. If the element already exists in
+   // the map we accept the last one.
+   iter = map.insert({std::move(key), mapped_type{}});
+}
+
+template <class Key, class Value>
+void
+insert_map_key(
+   std::unordered_multimap<Key, Value>& map,
+   typename std::unordered_multimap<Key, Value>::key_type key,
+   typename std::unordered_multimap<Key, Value>::iterator& iter)
+{
+   using mapped_type = typename std::unordered_multimap<Key, Value>::mapped_type;
+
+   // Note: This is an opinionated decision. If the element already exists in
+   // the map we accept the last one.
+   iter = map.insert({std::move(key), mapped_type{}});
+}
+
 template <class Result>
 class map_impl {
 private:
+   using value_type = typename Result::value_type;
+
    typename Result::iterator current_;
    bool on_key_ = true;
 
+   // Accumulates the key before inserting.
+   std::string key_str_;
+
+   template <class String>
+   void on_key_simple(Result& res, resp3::basic_node<String> const& nd, system::error_code& ec)
+   {
+      using key_type = typename Result::key_type;
+      key_type key{};
+      boost_redis_from_bulk(key, nd, ec);
+      insert_map_key(res, std::move(key), current_);
+   }
+
 public:
-   void on_value_available(Result& result) { current_ = std::end(result); }
+   void on_value_available(Result&) {  }
 
    void on_init() { }
    void on_done() { }
 
    template <class String>
-   void on_node(Result& result, resp3::basic_node<String> const& nd, system::error_code& ec)
+   void on_node(Result& res, resp3::basic_node<String> const& nd, system::error_code& ec)
    {
-      if (is_aggregate(nd.data_type)) {
-         if (element_multiplicity(nd.data_type) != 2)
+      switch (nd.data_type) {
+         case resp3::type::map:
+         {
+            current_ = std::end(res);
+         } break;
+         case resp3::type::null:
+         {
+            if (nd.depth < 1u) {
+               ec = redis::error::expects_resp3_map;
+               return;
+            }
+
+            if (on_key_) {
+               // TODO: Add new error: map_key_not_optional.
+               ec = redis::error::expects_resp3_map;
+               return;
+            }
+
+            boost_redis_from_bulk(current_->second, nd, ec);
+            on_key_ = true;
+         } break;
+         case resp3::type::boolean:
+         {
+            if (nd.depth < 1u) {
+               ec = redis::error::expects_resp3_map;
+               return;
+            }
+
+            if (on_key_) {
+               // TODO: Add new error: map_key_cannot_be_boolean.
+               ec = redis::error::expects_resp3_map;
+               return;
+            }
+
+            boost_redis_from_bulk(current_->second, nd, ec);
+            on_key_ = true;
+         } break;
+         case resp3::type::number:
+         case resp3::type::simple_string:
+         case resp3::type::simple_error:
+         case resp3::type::doublean:
+         case resp3::type::big_number:
+         case resp3::type::blob_error:
+         case resp3::type::verbatim_string:
+         case resp3::type::blob_string:
+         case resp3::type::streamed_string:
+         case resp3::type::streamed_string_part:
+         {
+            if (nd.depth < 1u) {
+               ec = redis::error::expects_resp3_map;
+               return;
+            }
+
+            if (on_key_) {
+               if (key_str_.empty()) {
+                  // We haven't appended any data to the key yet.
+                  if (nd.aggregate_size == 0u) {
+                     // Key came whole. No need to accumulate in the temporary
+                     // buffer.
+                     on_key_simple(res, nd, ec);
+                     on_key_ = false; // Done with the key.
+                  } else {
+                     // Only part of the key was received. Accumulate in the
+                     // temporary buffer and wait for the remaining parts.
+                     key_str_ += nd.value;
+                  }
+               } else {
+                  // We are accumulating the key.
+                  if (nd.aggregate_size == 0u) {
+                     // Add any remaining data.
+                     key_str_ += nd.value;
+
+                     // Done accumulating, it can be inserted in the map now.
+
+                     // tmp node with a value that points to the whole key string.
+                     auto tmp_node = nd;
+                     tmp_node.value = key_str_; 
+                     on_key_simple(res, tmp_node, ec);
+                     key_str_ = {};
+                     on_key_ = false; // Done with the key.
+                  } else {
+                     // Another key part arrived. Accumulate and wait for the
+                     // remaining ones.
+                     key_str_ += nd.value;
+                  }
+               }
+            } else {
+               // Mapped type is not accumulated but passed directly to the
+               // deserialization function.
+               boost_redis_from_bulk(current_->second, nd, ec);
+               on_key_ = nd.aggregate_size == 0u; // Done with the value.
+            }
+
+         } break;
+         default:
+         {
             ec = redis::error::expects_resp3_map;
-         return;
+         }
       }
-
-      if (nd.depth < 1) {
-         ec = redis::error::expects_resp3_map;
-         return;
-      }
-
-      if (on_key_) {
-         typename Result::key_type obj{};
-         boost_redis_from_bulk(obj, nd, ec);
-         current_ = result.insert(current_, {std::move(obj), {}});
-      } else {
-         typename Result::mapped_type obj{};
-         boost_redis_from_bulk(obj, nd, ec);
-         current_->second = std::move(obj);
-      }
-
-      on_key_ = !on_key_;
    }
 };
 
 template <class Result>
 class vector_impl {
+private:
+   bool next_is_append_ = false;
+
 public:
    void on_value_available(Result&) { }
 
@@ -412,14 +590,46 @@ public:
    void on_done() { }
 
    template <class String>
-   void on_node(Result& result, resp3::basic_node<String> const& nd, system::error_code& ec)
+   void on_node(Result& res, resp3::basic_node<String> const& nd, system::error_code& ec)
    {
-      if (is_aggregate(nd.data_type)) {
-         auto const m = element_multiplicity(nd.data_type);
-         result.reserve(result.size() + m * nd.aggregate_size);
-      } else {
-         result.push_back({});
-         boost_redis_from_bulk(result.back(), nd, ec);
+      switch (nd.data_type) {
+         case resp3::type::array:
+         case resp3::type::push:
+         case resp3::type::set:
+         {
+            res.reserve(res.size() + nd.aggregate_size);
+         } break;
+         case resp3::type::map:
+         case resp3::type::attribute:
+         {
+            res.reserve(res.size() + 2UL * nd.aggregate_size);
+         } break;
+         case resp3::type::boolean:
+         case resp3::type::null:
+         {
+            res.push_back({});
+            boost_redis_from_bulk(res.back(), nd, ec);
+         } break;
+         case resp3::type::number:
+         case resp3::type::big_number:
+         case resp3::type::blob_error:
+         case resp3::type::blob_string:
+         case resp3::type::doublean:
+         case resp3::type::simple_error:
+         case resp3::type::simple_string:
+         case resp3::type::streamed_string_part:
+         case resp3::type::verbatim_string:
+         {
+            if (!std::exchange(next_is_append_, nd.aggregate_size != 0u)) {
+               res.push_back({});
+            }
+
+            boost_redis_from_bulk(res.back(), nd, ec);
+         } break;
+         default:
+         {
+            BOOST_ASSERT_MSG(false, "RESP3 type not supported.");
+         }
       }
    }
 };
@@ -428,6 +638,7 @@ template <class Result>
 class vector_pair {
 private:
    bool on_key_ = true;
+   bool key_added_ = false;
 
 public:
    void on_value_available(Result&) { }
@@ -441,32 +652,71 @@ public:
       resp3::basic_node<String> const& nd,
       system::error_code& ec)
    {
-      if (is_aggregate(nd.data_type)) {
-         auto const m = element_multiplicity(nd.data_type);
-         if (m != 2u) {
-            ec = redis::error::expects_resp3_map;
+      switch (nd.data_type) {
+         case resp3::type::array:
+         case resp3::type::push:
+         case resp3::type::set:
+         {
+            if (nd.depth == 0u) {
+               ec = redis::error::expects_resp3_map;
+            } else {
+               // TODO: New error code: embedded_aggragate_not_supported.
+               ec = redis::error::expects_resp3_map;
+            }
             return;
+         } break;
+         case resp3::type::attribute:
+         case resp3::type::map:
+         {
+            if (nd.depth != 0u) {
+               // TODO: New error code: embedded_aggragate_not_supported.
+               ec = redis::error::expects_resp3_map;
+               return;
+            }
+
+            // The container is not required to be empty, so take the current
+            // size into account.
+            res.reserve(res.size() + 2UL * nd.aggregate_size);
+         } break;
+         case resp3::type::simple_string:
+         case resp3::type::simple_error:
+         case resp3::type::number:
+         case resp3::type::doublean:
+         case resp3::type::boolean:
+         case resp3::type::big_number:
+         case resp3::type::null:
+         case resp3::type::blob_error:
+         case resp3::type::verbatim_string:
+         case resp3::type::blob_string:
+         case resp3::type::streamed_string_part:
+         {
+            if (nd.depth < 1u) {
+               ec = redis::error::expects_resp3_map;
+               return;
+            }
+
+            if (on_key_) {
+               if (!std::exchange(key_added_, true)) {
+                  res.push_back({});
+               }
+
+               BOOST_ASSERT(!res.empty());
+               boost_redis_from_bulk(res.back().first, nd, ec);
+            } else {
+               BOOST_ASSERT(!res.empty());
+               boost_redis_from_bulk(res.back().second, nd, ec);
+               key_added_ = false;
+            }
+
+            if (nd.aggregate_size == 0u)
+               on_key_ = !on_key_;
+
+         } break;
+         default:
+         {
+            ec = redis::error::expects_resp3_map;
          }
-
-         // The container is not required to be empty, so take the current size
-         // into account.
-         res.reserve(res.size() + m * nd.aggregate_size);
-         return;
       }
-
-      if (nd.depth < 1) {
-         ec = redis::error::expects_resp3_map;
-         return;
-      }
-
-      if (on_key_) {
-         res.push_back({});
-         boost_redis_from_bulk(res.back().first, nd, ec);
-      } else {
-         boost_redis_from_bulk(res.back().second, nd, ec);
-      }
-
-      on_key_ = !on_key_;
    }
 };
 
@@ -474,7 +724,7 @@ public:
 template <class Result>
 class array_impl {
 private:
-   int i_ = -1;
+   std::int64_t i_ = -1;
 
 public:
    void on_value_available(Result&) { }
@@ -501,7 +751,8 @@ public:
             return;
          }
 
-         boost_redis_from_bulk(result.at(i_), nd, ec);
+         auto const i_tmp = static_cast<std::size_t>(i_);
+         boost_redis_from_bulk(result.at(i_tmp), nd, ec);
       }
 
       ++i_;
@@ -617,22 +868,6 @@ private:
    typename impl_map<T>::type impl_;
    bool called_once_ = false;
 
-   template <class String>
-   bool set_if_resp3_error(resp3::basic_node<String> const& nd) noexcept
-   {
-      switch (nd.data_type) {
-         case resp3::type::null:
-         case resp3::type::simple_error:
-         case resp3::type::blob_error:
-            *result_ = error{
-               nd.data_type,
-               {std::cbegin(nd.value), std::cend(nd.value)}
-            };
-            return true;
-         default: return false;
-      }
-   }
-
 public:
    explicit wrapper(response_type* t = nullptr)
    : result_(t)
@@ -650,14 +885,28 @@ public:
    {
       BOOST_ASSERT_MSG(!!result_, "Unexpected null pointer");
 
-      if (result_->has_error())
-         return;
+      if (!std::exchange(called_once_, true)) {
+         switch (nd.data_type) {
+            case resp3::type::null:
+            case resp3::type::blob_error:
+            case resp3::type::simple_error:
+            {
+               *result_ = error{
+                  nd.data_type,
+                  {std::cbegin(nd.value), std::cend(nd.value)}
+               };
+               return;
+            } break;
+            default:{}
+         }
+      }
 
-      if (!std::exchange(called_once_, true) && set_if_resp3_error(nd))
-         return;
-
-      BOOST_ASSERT(result_);
-      impl_.on_node(result_->value(), nd, ec);
+      if (result_->has_error()) {
+         result_->unsafe_error().diagnostic.append(nd.value);
+      } else {
+         BOOST_ASSERT(result_->has_value());
+         impl_.on_node(result_->value(), nd, ec);
+      }
    }
 };
 
@@ -670,21 +919,6 @@ private:
    response_type* result_;
    typename impl_map<T>::type impl_{};
    bool called_once_ = false;
-
-   template <class String>
-   bool set_if_resp3_error(resp3::basic_node<String> const& nd) noexcept
-   {
-      switch (nd.data_type) {
-         case resp3::type::blob_error:
-         case resp3::type::simple_error:
-            *result_ = error{
-               nd.data_type,
-               {std::cbegin(nd.value), std::cend(nd.value)}
-            };
-            return true;
-         default: return false;
-      }
-   }
 
 public:
    explicit wrapper(response_type* o = nullptr)
@@ -699,21 +933,34 @@ public:
    {
       BOOST_ASSERT_MSG(!!result_, "Unexpected null pointer");
 
-      if (result_->has_error())
-         return;
-
-      if (set_if_resp3_error(nd))
-         return;
-
-      if (!std::exchange(called_once_, true) && nd.data_type == resp3::type::null)
-         return;
-
-      if (!result_->value().has_value()) {
-         result_->value() = T{};
-         impl_.on_value_available(result_->value().value());
+      if (!std::exchange(called_once_, true)) {
+         switch (nd.data_type) {
+            case resp3::type::null:
+               return;
+            case resp3::type::blob_error:
+            case resp3::type::simple_error:
+            {
+               *result_ = error{
+                  nd.data_type,
+                  {std::cbegin(nd.value), std::cend(nd.value)}
+               };
+               return;
+            } break;
+            default:{
+               if (!result_->value().has_value()) {
+                  result_->value() = T{};
+                  impl_.on_value_available(result_->value().value());
+               }
+            }
+         }
       }
 
-      impl_.on_node(result_->value().value(), nd, ec);
+      if (result_->has_error()) {
+         result_->unsafe_error().diagnostic.append(nd.value);
+      } else {
+         BOOST_ASSERT(result_->value().has_value());
+         impl_.on_node(result_->value().value(), nd, ec);
+      }
    }
 };
 

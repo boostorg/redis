@@ -369,6 +369,13 @@ std::vector<test_data_elem> const test_data
   , {error::not_a_number}
   }
 
+, { { {"%1\r\n", ":", "123\r\n:456\r\n"} }
+  , { {type::map,                        1, 0,       ""}
+    , {type::number,                        0, 1, "123"}
+    , {type::number,                        0, 1, "456"} }
+  , {}
+  }
+
 // Miscelaneous
 
 , { { {"*2\r\n%1\r\n$4\r\nname\r\n$4\r\nabcd\r\n%1\r\n$4\r\nname\r\n$4\r\nefgh\r\n"}}
