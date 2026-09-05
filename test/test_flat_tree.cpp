@@ -1179,7 +1179,7 @@ void test_iterators()
    add_nodes(t, "+node1\r\n");
    add_nodes(t, ":200\r\n");
    constexpr node_view node1{type::simple_string, 0u, 0u, "node1"};
-   constexpr node_view node2{type::number, 0u, 0u, "200"};
+   constexpr node_view node2{type::number, 200u, 0u, "200"};
 
    // These methods are const
    const auto& tconst = t;
@@ -1236,8 +1236,8 @@ void test_reverse_iterators()
    const auto& tconst = t;
 
    constexpr node_view expected_nodes[] = {
-      {type::number,        0u, 0u, "200"  },
-      {type::simple_string, 0u, 0u, "node1"},
+      {type::number,        200u, 0u,     "200"},
+      {type::simple_string,   0u, 0u, "node1"},
    };
    BOOST_TEST_ALL_EQ(
       tconst.rbegin(),

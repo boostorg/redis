@@ -304,9 +304,7 @@ void test_parse_error()
    fix.check_log({
       {logger::level::debug, "Reader task: issuing read"},
       {logger::level::debug, "Reader task: 4 bytes read"},
-      {logger::level::err,
-       "Error processing message: Can't convert string to number (maybe forgot to "
-       "upgrade to RESP3?). [boost.redis:2]"            },
+      {logger::level::err,   "Error processing message: Can't convert string to number (maybe forgot to upgrade to RESP3?). [boost.redis:2]"},
    });
 }
 

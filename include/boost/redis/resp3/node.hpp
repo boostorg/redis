@@ -1,4 +1,4 @@
-/* Copyright (c) 2018-2025 Marcelo Zimbres Silva (mzimbres@gmail.com)
+/* Copyright (c) Marcelo Zimbres Silva (mzimbres@gmail.com)
  *
  * Distributed under the Boost Software License, Version 1.0. (See
  * accompanying file LICENSE.txt)
@@ -10,6 +10,7 @@
 #include <boost/redis/resp3/type.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -30,8 +31,19 @@ struct basic_node {
    /// The RESP3 type of the data in this node.
    type data_type = type::invalid;
 
-   /// The number of elements of an aggregate.
-   std::size_t aggregate_size{};
+   /**
+    * @brief The number of elements of an aggregate.
+    *
+    * In addition to aggregates, this variable is also used to deliver
+    *
+    * - `resp3::type::number`: For backward compatibility the number is also
+    *    delievered as a string in the `value` member, for example
+    *    `{type::number, 1234, depth, "1234"}`.
+    *
+    * - `resp3::type::boolean`: The variable contains either 0 or 1
+    *   `{type::boolean, 1, depth, "t/f"}`.
+    */
+   std::int64_t aggregate_size{};
 
    /// The depth of this node in the response tree.
    std::size_t depth{};

@@ -22,6 +22,7 @@
 #include <deque>
 #include <forward_list>
 #include <list>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -59,9 +60,42 @@ struct converter<T, true> {
    template <class String>
    static void apply(T& i, resp3::basic_node<String> const& node, system::error_code& ec)
    {
-      auto const res = std::from_chars(node.value.data(), node.value.data() + node.value.size(), i);
-      if (res.ec != std::errc())
-         ec = redis::error::not_a_number;
+      switch (node.data_type) {
+         case resp3::type::number:
+         {
+            // TODO: These checks could be avoided if type::number can only be
+            // assigned to int64. We should enforce that to avoid imposing the
+            // cost on all users for a feature that most people won't rely on.
+            if (node.aggregate_size < 0 && !std::is_signed<T>::value) {
+               ec = redis::error::incompatible_size;
+               return;
+            }
+
+            using int_t = decltype(node.aggregate_size);
+
+            constexpr auto max = static_cast<int_t>((std::numeric_limits<T>::max)());
+            if (node.aggregate_size > max) {
+               ec = redis::error::incompatible_size;
+               return;
+            }
+
+            constexpr auto min = static_cast<int_t>((std::numeric_limits<T>::min)());
+            if (node.aggregate_size < min) {
+               ec = redis::error::incompatible_size;
+               return;
+            }
+
+            i = static_cast<T>(node.aggregate_size);
+         } break;
+         default:
+         {
+            BOOST_ASSERT(!node.value.empty());
+            // TODO: Deprecate this branch.
+            auto const res = std::from_chars(node.value.data(), node.value.data() + node.value.size(), i);
+            if (res.ec != std::errc())
+               ec = redis::error::not_a_number;
+         }
+      }
    }
 };
 
@@ -70,7 +104,7 @@ struct converter<bool, false> {
    template <class String>
    static void apply(bool& t, resp3::basic_node<String> const& node, system::error_code&)
    {
-      t = *node.value.data() == 't';
+      t = node.aggregate_size == 1;
    }
 };
 

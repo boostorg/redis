@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2025 Marcelo Zimbres Silva (mzimbres@gmail.com),
+// Copyright (c) Marcelo Zimbres Silva (mzimbres@gmail.com),
 // Ruben Perez Hidalgo (rubenperez038 at gmail dot com)
 //
 // Distributed under the Boost Software License, Version 1.0. (See accompanying
@@ -127,7 +127,7 @@ void test_receive()
       {resp3::type::push,        3u, 0u, ""                },
       {resp3::type::blob_string, 0u, 1u, "subscribe"       },
       {resp3::type::blob_string, 0u, 1u, "sentinel_channel"},
-      {resp3::type::number,      0u, 1u, "1"               },
+      {resp3::type::number,      1,  1u, "1"               },
    };
 
    BOOST_TEST_ALL_EQ(resp.begin(), resp.end(), std::begin(expected), std::end(expected));

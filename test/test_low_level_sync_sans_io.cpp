@@ -27,6 +27,7 @@ using resp3::node;
 using resp3::node_view;
 using resp3::to_string;
 using boost::system::error_code;
+using boost::redis::adapter::detail::boost_redis_from_bulk;
 
 namespace resp3 = boost::redis::resp3;
 
@@ -383,10 +384,56 @@ void test_vector_pair_append()
     BOOST_TEST(resp.value() == res);
 }
 
+void test_adapter_int()
+{
+   {  // from_chars is not used for type::number.
+      int res = 0;
+      error_code ec;
+      resp3::node node{resp3::type::number, 100, 0, "12"};
+      boost_redis_from_bulk(res, node, ec);
+      BOOST_TEST_EQ(ec, error_code{});
+      BOOST_TEST_EQ(res, 100);
+   }
+
+   {  // from_chars is used for not type::number.
+      int res = 0;
+      error_code ec;
+      resp3::node node{resp3::type::simple_string, 0, 0, "12"};
+      boost_redis_from_bulk(res, node, ec);
+      BOOST_TEST_EQ(ec, error_code{});
+      BOOST_TEST_EQ(res, 12);
+   }
+
+   {  // A negative number can't be assigned into an unsigned var.
+      unsigned res = 0;
+      error_code ec;
+      resp3::node node{resp3::type::number, -10, 0, "12"};
+      boost_redis_from_bulk(res, node, ec);
+      BOOST_TEST_EQ(ec, error::incompatible_size);
+   }
+
+   {  // Error if the value does not fit into the variable.
+      int res = 0;
+      error_code ec;
+      resp3::node node{resp3::type::number, std::uint32_t(-1), 0, ""};
+      boost_redis_from_bulk(res, node, ec);
+      BOOST_TEST_EQ(ec, error::incompatible_size);
+   }
+
+   {  // Error if the value does not fit into the variable.
+      int res = 0;
+      error_code ec;
+      resp3::node node{resp3::type::number, -std::int64_t(std::uint32_t(-1)), 0, ""};
+      boost_redis_from_bulk(res, node, ec);
+      BOOST_TEST_EQ(ec, error::incompatible_size);
+   }
+}
+
 }  // namespace
 
 int main()
 {
+   test_adapter_int();
    test_vector_pair_from_resp3_map_key_and_value_are_null();
    test_vector_pair_from_resp3_map_value_is_null1();
    test_vector_pair_from_resp3_map_value_is_null2();
