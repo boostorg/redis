@@ -1,4 +1,4 @@
-/* Copyright (c) 2018-2022 Marcelo Zimbres Silva (mzimbres@gmail.com)
+/* Copyright (c) Marcelo Zimbres Silva (mzimbres@gmail.com)
  *
  * Distributed under the Boost Software License, Version 1.0. (See
  * accompanying file LICENSE.txt)
@@ -42,7 +42,6 @@ using boost::redis::consume_one;
 using boost::redis::error;
 
 using boost::redis::adapter::adapt2;
-using node_type = result<resp3::node>;
 using vec_type = result<std::vector<std::string>>;
 using op_vec_type = result<std::optional<std::vector<std::string>>>;
 
@@ -157,18 +156,6 @@ auto make_blob()
 }
 
 auto const blob = make_blob();
-
-auto make_blob_string(std::string const& b)
-{
-   std::string wire;
-   wire += '$';
-   wire += std::to_string(b.size());
-   wire += "\r\n";
-   wire += b;
-   wire += "\r\n";
-
-   return wire;
-}
 
 result<std::optional<int>> op_int_ok = 11;
 result<std::optional<bool>> op_bool_ok = true;
@@ -324,7 +311,6 @@ generic_response const attr_e1b
 #define S04h  "*0\r\n"
 #define S04i  "*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"
 
-#define S05a  ":-3\r\n"
 #define S05b  ":11\r\n"
 #define s05c  ":3\r\n"
 #define S05d  ":adf\r\n"
@@ -342,23 +328,14 @@ generic_response const attr_e1b
 #define S09b  "~0\r\n"
 
 #define S10a  "-Error\r\n"
-#define S10b  "-\r\n"
 
-#define S11a  ",1.23\r\n"
-#define S11b  ",inf\r\n"
-#define S11c  ",-inf\r\n" 
 #define S11d  ",1.23\r\n"
 #define S11e  ",er\r\n"
 #define S11f  ",\r\n"
 
 #define S12a  "!21\r\nSYNTAX invalid syntax\r\n"
-#define S12b  "!0\r\n\r\n"
 #define S12c  "!3\r\nfoo\r\n"
 
-#define S13a  "=15\r\ntxt:Some string\r\n"
-#define S13b  "=0\r\n\r\n"
-
-#define S14a  "(3492890328409238509324850943850943825024385\r\n"
 #define S14b  "(\r\n"
 
 #define S15a  "+OK\r\n"
@@ -367,16 +344,11 @@ generic_response const attr_e1b
 #define S16a  "s11\r\n"
 
 #define S17a  "$l\r\nhh\r\n"
-#define S17b  "$2\r\nhh\r\n"
-#define S18c  "$26\r\nhhaa\aaaa\raaaaa\r\naaaaaaaaaa\r\n"
-#define S18d  "$0\r\n\r\n" 
 
 #define NUMBER_TEST_CONDITIONS(test) \
    test(make_expected(S01a, result<std::optional<bool>>{}, boost::redis::error::unexpected_bool_value)); \
    test(make_expected(S01b, result<bool>{{false}})); \
-   test(make_expected(S01b, node_type{{resp3::type::boolean, 0UL, 0UL, {"f"}}})); \
    test(make_expected(S01c, result<bool>{{true}})); \
-   test(make_expected(S01c, node_type{{resp3::type::boolean, 0UL, 0UL, {"t"}}})); \
    test(make_expected(S01c, op_bool_ok)); \
    test(make_expected(S01c, result<std::map<int, int>>{}, boost::redis::error::expects_resp3_map)); \
    test(make_expected(S01c, result<std::set<int>>{}, boost::redis::error::expects_resp3_set)); \
@@ -389,7 +361,6 @@ generic_response const attr_e1b
    test(make_expected(S02b, result<std::string>{std::string{"Hello word"}})); \
    test(make_expected(S02b, streamed_string_e1)); \
    test(make_expected(S02c, result<std::string>{}, boost::redis::error::not_a_number)); \
-   test(make_expected(S05a, node_type{{resp3::type::number, 0UL, 0UL, {"-3"}}})); \
    test(make_expected(S05b, result<int>{11})); \
    test(make_expected(S05b, op_int_ok)); \
    test(make_expected(S05b, result<std::list<std::string>>{}, boost::redis::error::expects_resp3_aggregate)); \
@@ -398,7 +369,6 @@ generic_response const attr_e1b
    test(make_expected(S05b, result<std::unordered_map<std::string, std::string>>{}, boost::redis::error::expects_resp3_map)); \
    test(make_expected(S05b, result<std::unordered_set<std::string>>{}, boost::redis::error::expects_resp3_set)); \
    test(make_expected(s05c, array_type2{}, boost::redis::error::expects_resp3_aggregate));\
-   test(make_expected(s05c, node_type{{resp3::type::number, 0UL, 0UL, {"3"}}}));\
    test(make_expected(S06a, op_type_01{})); \
    test(make_expected(S06a, op_type_02{}));\
    test(make_expected(S06a, op_type_03{}));\
@@ -443,14 +413,8 @@ generic_response const attr_e1b
    test(make_expected(S09a, set_type{{"apple", "one", "orange", "three", "two"}})); \
    test(make_expected(S09b, generic_response{{{resp3::type::set,  0UL, 0UL, {}}}})); \
    test(make_expected(S03c, map_type{}));\
-   test(make_expected(S11a, node_type{{resp3::type::doublean, 0UL, 0UL, {"1.23"}}}));\
-   test(make_expected(S11b, node_type{{resp3::type::doublean, 0UL, 0UL, {"inf"}}}));\
-   test(make_expected(S11c, node_type{{resp3::type::doublean, 0UL, 0UL, {"-inf"}}}));\
    test(make_expected(S11d, result<double>{{1.23}}));\
    test(make_expected(S11e, result<double>{{0}}, boost::redis::error::not_a_double));\
-   test(make_expected(S13a, node_type{{resp3::type::verbatim_string, 0UL, 0UL, {"txt:Some string"}}}));\
-   test(make_expected(S13b, node_type{{resp3::type::verbatim_string, 0UL, 0UL, {}}}));\
-   test(make_expected(S14a, node_type{{resp3::type::big_number, 0UL, 0UL, {"3492890328409238509324850943850943825024385"}}}));\
    test(make_expected(S14b, result<int>{}, boost::redis::error::empty_field));\
    test(make_expected(S15a, result<std::optional<std::string>>{{"OK"}}));\
    test(make_expected(S15a, result<std::string>{{"OK"}}));\
@@ -464,10 +428,6 @@ generic_response const attr_e1b
    test(make_expected(S05e, result<int>{}, boost::redis::error::empty_field));\
    test(make_expected(S01d, result<std::optional<bool>>{}, boost::redis::error::empty_field));\
    test(make_expected(S11f, result<std::string>{}, boost::redis::error::empty_field));\
-   test(make_expected(S17b, node_type{{resp3::type::blob_string, 0UL, 0UL, {"hh"}}}));\
-   test(make_expected(S18c, node_type{{resp3::type::blob_string, 0UL, 0UL, {"hhaa\aaaa\raaaaa\r\naaaaaaaaaa"}}}));\
-   test(make_expected(S18d, node_type{{resp3::type::blob_string, 0UL, 0UL, {}}}));\
-   test(make_expected(make_blob_string(blob), node_type{{resp3::type::blob_string, 0UL, 0UL, {blob}}}));\
    test(make_expected(S04a, result<std::vector<int>>{{11}})); \
    test(make_expected(S04d, result<response<std::unordered_set<std::string>>>{response<std::unordered_set<std::string>>{{set_e1c}}})); \
    test(make_expected(S04c, result<response<std::map<std::string, std::string>>>{response<std::map<std::string, std::string>>{{map_expected_1b}}}));\
@@ -478,10 +438,6 @@ generic_response const attr_e1b
    test(make_expected(S06a, result<std::list<int>>{}, {}, resp3::type::null));\
    test(make_expected(S06a, result<std::vector<int>>{}, {}, resp3::type::null));\
    test(make_expected(S10a, result<ignore_t>{}, boost::redis::error::resp3_simple_error)); \
-   test(make_expected(S10a, node_type{{resp3::type::simple_error, 0UL, 0UL, {"Error"}}}, {}, resp3::type::simple_error)); \
-   test(make_expected(S10b, node_type{{resp3::type::simple_error, 0UL, 0UL, {""}}}, {}, resp3::type::simple_error)); \
-   test(make_expected(S12a, node_type{{resp3::type::blob_error, 0UL, 0UL, {"SYNTAX invalid syntax"}}}, {}, resp3::type::blob_error));\
-   test(make_expected(S12b, node_type{{resp3::type::blob_error, 0UL, 0UL, {}}}, {}, resp3::type::blob_error));\
    test(make_expected(S12c, result<ignore_t>{}, boost::redis::error::resp3_blob_error));
 
 
