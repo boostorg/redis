@@ -572,6 +572,11 @@ jobs:
       run: ./tools/ci.py setup-boost --source-dir=$(pwd)
     
     - name: Build docs
+      # The cpp-reference Antora extension queries the GitHub releases API to
+      # download MrDocs. Anonymous requests share the runner's IP rate limit and
+      # sporadically get a 403, so authenticate them with the workflow token.
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         cd ~/boost-root
         ./b2 libs/redis/doc
