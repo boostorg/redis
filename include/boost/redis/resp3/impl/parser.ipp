@@ -77,7 +77,7 @@ auto parser::consume(std::string_view view, system::error_code& ec) noexcept -> 
             return {};  // Needs more data to proceeed.
 
          auto const bulk_view = view.substr(consumed_, bulk_length_);
-         node_type const ret = {bulk_, 1, depth_, bulk_view};
+         node_type const ret = {bulk_, 0, depth_, bulk_view};
          bulk_ = type::invalid;
          commit_elem();
 
@@ -101,7 +101,7 @@ auto parser::consume_impl(type t, std::string_view elem, system::error_code& ec)
             return {};
 
          if (bulk_length_ == 0) {
-            ret = {type::streamed_string_part, 1, depth_, {}};
+            ret = {type::streamed_string_part, 0, depth_, {}};
             sizes_[depth_] = 1;  // We are done.
             bulk_ = type::invalid;
             commit_elem();
@@ -140,7 +140,7 @@ auto parser::consume_impl(type t, std::string_view elem, system::error_code& ec)
             return {};
          }
 
-         ret = {t, 1, depth_, elem};
+         ret = {t, 0, depth_, elem};
          commit_elem();
       } break;
       case type::doublean:
@@ -157,7 +157,7 @@ auto parser::consume_impl(type t, std::string_view elem, system::error_code& ec)
       case type::simple_string:
       case type::null:
       {
-         ret = {t, 1, depth_, elem};
+         ret = {t, 0, depth_, elem};
          commit_elem();
       } break;
       case type::push:

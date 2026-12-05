@@ -129,11 +129,11 @@ void test_success()
    // Verify the adapter calls
    const adapter_event expected[] = {
       {parse_event::init},
-      {parse_event::node, {type::blob_string, 1u, 0u, "hello"}},
+      {parse_event::node, {type::blob_string, 0u, 0u, "hello"}},
       {parse_event::done},
       {parse_event::init},
       {parse_event::node, {type::array, 1u, 0u, ""}},
-      {parse_event::node, {type::simple_string, 1u, 1u, "goodbye"}},
+      {parse_event::node, {type::simple_string, 0u, 1u, "goodbye"}},
       {parse_event::done},
    };
    BOOST_TEST_ALL_EQ(events.begin(), events.end(), std::begin(expected), std::end(expected));
@@ -192,11 +192,11 @@ void test_short_reads()
    // Verify the adapter calls
    const adapter_event expected[] = {
       {parse_event::init},
-      {parse_event::node, {type::blob_string, 1u, 0u, "hello"}},
+      {parse_event::node, {type::blob_string, 0u, 0u, "hello"}},
       {parse_event::done},
       {parse_event::init},
       {parse_event::node, {type::array, 1u, 0u, ""}},
-      {parse_event::node, {type::simple_string, 1u, 1u, "goodbye"}},
+      {parse_event::node, {type::simple_string, 0u, 1u, "goodbye"}},
       {parse_event::done},
    };
    BOOST_TEST_ALL_EQ(events.begin(), events.end(), std::begin(expected), std::end(expected));
