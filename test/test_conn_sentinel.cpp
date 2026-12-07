@@ -125,9 +125,9 @@ void test_receive()
    // We subscribed to channel 'sentinel_channel', and have 1 active subscription
    const resp3::node expected[] = {
       {resp3::type::push,        3u, 0u, ""                },
-      {resp3::type::blob_string, 1u, 1u, "subscribe"       },
-      {resp3::type::blob_string, 1u, 1u, "sentinel_channel"},
-      {resp3::type::number,      1u, 1u, "1"               },
+      {resp3::type::blob_string, 0u, 1u, "subscribe"       },
+      {resp3::type::blob_string, 0u, 1u, "sentinel_channel"},
+      {resp3::type::number,      0u, 1u, "1"               },
    };
 
    BOOST_TEST_ALL_EQ(resp.begin(), resp.end(), std::begin(expected), std::end(expected));

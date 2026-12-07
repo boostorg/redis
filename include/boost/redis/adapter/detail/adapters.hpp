@@ -1,4 +1,4 @@
-/* Copyright (c) 2018-2025 Marcelo Zimbres Silva (mzimbres@gmail.com)
+/* Copyright (c) Marcelo Zimbres Silva (mzimbres@gmail.com)
  *
  * Distributed under the Boost Software License, Version 1.0. (See
  * accompanying file LICENSE.txt)
@@ -352,8 +352,6 @@ public:
          return;
       }
 
-      BOOST_ASSERT(nd.aggregate_size == 1);
-
       if (nd.depth < 1) {
          ec = redis::error::expects_resp3_set;
          return;
@@ -385,8 +383,6 @@ public:
             ec = redis::error::expects_resp3_map;
          return;
       }
-
-      BOOST_ASSERT(nd.aggregate_size == 1);
 
       if (nd.depth < 1) {
          ec = redis::error::expects_resp3_map;
@@ -458,8 +454,6 @@ public:
          return;
       }
 
-      BOOST_ASSERT(nd.aggregate_size == 1);
-
       if (nd.depth < 1) {
          ec = redis::error::expects_resp3_map;
          return;
@@ -507,7 +501,6 @@ public:
             return;
          }
 
-         BOOST_ASSERT(nd.aggregate_size == 1);
          boost_redis_from_bulk(result.at(i_), nd, ec);
       }
 
@@ -526,7 +519,6 @@ struct list_impl {
    void on_node(Result& result, resp3::basic_node<String> const& nd, system::error_code& ec)
    {
       if (!is_aggregate(nd.data_type)) {
-         BOOST_ASSERT(nd.aggregate_size == 1);
          if (nd.depth < 1) {
             ec = redis::error::expects_resp3_aggregate;
             return;
