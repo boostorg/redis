@@ -715,7 +715,7 @@ void test_setup_request_other_error()
       // clang-format off
       {logger::level::info, "Trying to connect to Redis server at 127.0.0.1:6379 (TLS disabled)"},
       {logger::level::info, "Connected to Redis server at 127.0.0.1:6379 (TLS disabled)"        },
-      {logger::level::err,  "Setup request execution failed: Can't convert string to number (maybe forgot to upgrade to RESP3?). [boost.redis:2]" },
+      {logger::level::err,  "Setup request execution failed: Can't convert string to number (maybe forgot to upgrade to RESP3?). [boost.redis:2]"},
       // clang-format on
    });
 }

@@ -1,4 +1,4 @@
-/* Copyright (c) 2018-2024 Marcelo Zimbres Silva (mzimbres@gmail.com)
+/* Copyright (c) Marcelo Zimbres Silva (mzimbres@gmail.com)
  *
  * Distributed under the Boost Software License, Version 1.0. (See
  * accompanying file LICENSE.txt)
@@ -15,7 +15,8 @@
 
 namespace boost::redis::resp3 {
 
-void to_int(std::size_t& i, std::string_view sv, system::error_code& ec)
+template <class Int>
+void to_int(Int& i, std::string_view sv, system::error_code& ec)
 {
    auto const res = std::from_chars(sv.data(), sv.data() + std::size(sv), i);
    if (res.ec != std::errc())
@@ -135,17 +136,35 @@ auto parser::consume_impl(type t, std::string_view elem, system::error_code& ec)
             return {};
          }
 
-         if (elem.at(0) != 'f' && elem.at(0) != 't') {
+         ret = {t, 0, depth_, elem};
+
+         if (elem.at(0) == 't') {
+            ret.aggregate_size = 1;
+         } else if (elem.at(0) == 'f') {
+            ret.aggregate_size = 0;
+         } else {
             ec = error::unexpected_bool_value;
             return {};
          }
 
+         commit_elem();
+      } break;
+      case type::number:
+      {
+         if (std::empty(elem)) {
+            ec = error::empty_field;
+            return {};
+         }
+
          ret = {t, 0, depth_, elem};
+         to_int(ret.aggregate_size, elem, ec);
+         if (ec)
+            return {};
+
          commit_elem();
       } break;
       case type::doublean:
       case type::big_number:
-      case type::number:
       {
          if (std::empty(elem)) {
             ec = error::empty_field;
@@ -166,13 +185,12 @@ auto parser::consume_impl(type t, std::string_view elem, system::error_code& ec)
       case type::attribute:
       case type::map:
       {
-         std::size_t l = static_cast<std::size_t>(-1);
-         to_int(l, elem, ec);
+         ret = {t, 0, depth_, {}};
+         to_int(ret.aggregate_size, elem, ec);
          if (ec)
             return {};
 
-         ret = {t, l, depth_, {}};
-         if (l == 0) {
+         if (ret.aggregate_size == 0) {
             commit_elem();
          } else {
             if (depth_ == max_embedded_depth) {
@@ -182,7 +200,7 @@ auto parser::consume_impl(type t, std::string_view elem, system::error_code& ec)
 
             ++depth_;
 
-            sizes_[depth_] = l * element_multiplicity(t);
+            sizes_[depth_] = ret.aggregate_size * element_multiplicity(t);
          }
       } break;
       default:
