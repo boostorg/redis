@@ -18,9 +18,12 @@ namespace boost::redis::resp3 {
 template <class String>
 std::ostream& operator<<(std::ostream& os, basic_node<String> const& nd)
 {
-   return os << "node{ .data_type=" << to_string(nd.data_type)
-             << ", .aggregate_size=" << nd.aggregate_size << ", .depth=" << nd.depth
-             << ", .value=" << nd.value << "}";
+   return os << "node{"
+             << to_string(nd.data_type) << ", "
+             << nd.aggregate_size << ", "
+             << nd.depth << ", "
+             << nd.value
+             << "}";
 }
 
 }  // namespace boost::redis::resp3
