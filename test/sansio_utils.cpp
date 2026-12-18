@@ -1,4 +1,4 @@
-/* Copyright (c) 2018-2025 Marcelo Zimbres Silva (mzimbres@gmail.com)
+/* Copyright (c) Marcelo Zimbres Silva (mzimbres@gmail.com)
  *
  * Distributed under the Boost Software License, Version 1.0. (See
  * accompanying file LICENSE.txt)
@@ -18,7 +18,19 @@
 #include <iostream>
 #include <ostream>
 
-using namespace boost::redis;
+namespace boost::redis
+{
+
+namespace adapter
+{
+
+std::ostream& operator<<(std::ostream& os, error const& err)
+{
+   os << "{" << to_string(err.data_type) << ", " << err.diagnostic << "}";
+   return os;
+}
+
+} // adapter
 
 static constexpr const char* to_string(logger::level lvl)
 {
@@ -36,7 +48,9 @@ static constexpr const char* to_string(logger::level lvl)
    }
 }
 
-namespace boost::redis::detail {
+
+namespace detail
+{
 
 void read(multiplexer& mpx, std::string_view data)
 {
@@ -93,4 +107,5 @@ resp3::flat_tree tree_from_resp3(const std::vector<std::string_view>& msgs, sour
    return res;
 }
 
-}  // namespace boost::redis::detail
+}  // namespace detail
+}  // namespace boost::redis

@@ -18,7 +18,12 @@ add_library(boost_redis_src STATIC boost_redis.cpp)
 target_link_libraries(boost_redis_src PRIVATE boost_redis_project_options)
 
 # Test utils
-add_library(boost_redis_tests_common STATIC common.cpp sansio_utils.cpp)
+add_library(boost_redis_tests_common
+  STATIC
+    common.cpp
+    sansio_utils.cpp
+    std_operators.cpp
+ )
 target_link_libraries(boost_redis_tests_common PUBLIC boost_redis_project_options boost_redis_src)
 target_compile_definitions(boost_redis_tests_common INTERFACE BOOST_ALLOW_DEPRECATED=1) # we need to still test deprecated fns
 
@@ -58,6 +63,7 @@ boost_redis_make_test(test_subscription_tracker)
 boost_redis_make_test(test_push_parser)
 boost_redis_make_test(test_config)
 boost_redis_make_test(test_parser)
+boost_redis_make_test(test_adapters)
 
 # Tests that require a real Redis server
 if (BOOST_REDIS_INTEGRATION_TESTS)
