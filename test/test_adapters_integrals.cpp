@@ -153,6 +153,10 @@ void test_success()
    // unsigned long long
    do_test_success(":1234\r\n"sv, 1234ull);
    do_test_success(":0\r\n"sv, 0ull);
+
+   // The RESP3 spec allows an explicit leading '+'
+   do_test_success(":+42\r\n"sv, 42);
+   do_test_success(":+42\r\n"sv, 42u);
 }
 
 // We allow conversions to integers from other RESP3 types.
@@ -314,6 +318,8 @@ void test_bad_number()
    do_test_error<int>(":gibberish\r\n"sv, error::not_a_number);
    do_test_error<int>(":42trailing_chars\r\n"sv, error::not_a_number);
    do_test_error<int>(":\0\r\n"sv, error::not_a_number);
+   do_test_error<int>(":++42\r\n"sv, error::not_a_number);
+   do_test_error<int>(":+-42\r\n"sv, error::not_a_number);
 }
 
 }  // namespace
