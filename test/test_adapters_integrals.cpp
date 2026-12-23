@@ -168,8 +168,9 @@ void test_integrals_success()
 // GET returns RESP3 strings, but users store integers there, so this must work.
 void test_integrals_other_resp3_types()
 {
-   do_test_integrals_success("$4\r\n1234\r\n"sv, 1234);
-   do_test_integrals_success("(1234\r\n"sv, 1234);
+   do_test_integrals_success("$4\r\n1234\r\n"sv, 1234);  // bulk string
+   do_test_integrals_success("(1234\r\n"sv, 1234);       // big number
+   do_test_integrals_success("+1234\r\n"sv, 1234);       // simple string
 }
 
 template <class T>
@@ -320,6 +321,9 @@ void test_integrals_unrelated_resp3_types()
    // boolean
    do_test_integrals_error<int>("#t\r\n"sv, error::not_a_number);
    do_test_integrals_error<int>("#f\r\n"sv, error::not_a_number);
+
+   // verbatim string
+   do_test_integrals_error<int>("=8\r\ntxt:1234\r\n"sv, error::not_a_number);
 }
 
 }  // namespace
