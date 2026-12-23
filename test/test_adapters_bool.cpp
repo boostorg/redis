@@ -61,6 +61,20 @@ void test_success()
    do_test_success("#f\r\n"sv, false);
 }
 
+// We probably shouldn't accept this, but we do for compatibility
+void test_other_resp3_types()
+{
+   do_test_success("+t\r\n"sv, true);
+   do_test_success("+f\r\n"sv, false);
+
+   do_test_success("$1\r\nt\r\n"sv, true);
+   do_test_success("$1\r\nf\r\n"sv, false);
+
+   // We check only the first character, so these work
+   do_test_success("+true\r\n"sv, true);
+   do_test_success("+false\r\n"sv, false);
+}
+
 void do_test_error(
    std::string_view input,
    error_code expected,
@@ -89,18 +103,7 @@ void test_unrelated_resp3_types()
    // attribute
    do_test_error("|1\r\n#t\r\n#f\r\n"sv, error::expects_resp3_simple_type);
 
-   // TODO: simple types other than boolean should fail, but are converted
-   // by looking only at the first character. We should look at the type in the node.
-   // Note that ":1" currently yields false.
-   // Should numbers be accepted? Many commands return :1/:0 for booleans
-   // (e.g. SISMEMBER, EXISTS), even in RESP3.
-
-   // // simple string
-   // do_test_error("+t\r\n"sv, error::unexpected_bool_value);
-
-   // // blob string
-   // do_test_error("$1\r\nt\r\n"sv, error::unexpected_bool_value);
-
+   // TODO: we only check the first character, so these fail
    // // verbatim string
    // do_test_error("=5\r\ntxt:t\r\n"sv, error::unexpected_bool_value);
 
@@ -124,6 +127,7 @@ void test_bad_bool()
    do_test_error("#1\r\n"sv, error::unexpected_bool_value);
 
    // TODO: only the first character is checked, so these are accepted
+   // Accepting these may make sense for strings, but is a protocol violation for bools
    // do_test_error("#true\r\n"sv, error::unexpected_bool_value);
    // do_test_error("#ff\r\n"sv, error::unexpected_bool_value);
    // do_test_error("#t\0\r\n"sv, error::unexpected_bool_value);
@@ -134,6 +138,7 @@ void test_bad_bool()
 int main()
 {
    test_success();
+   test_other_resp3_types();
 
    test_unrelated_resp3_types();
    test_bad_bool();
