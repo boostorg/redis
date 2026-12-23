@@ -134,6 +134,19 @@ std::vector<test_data_elem> const test_data
   , {error::empty_field}
   }
 
+, { { {"*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"}}
+  , { {type::array,       3, 0,   ""}
+    , {type::blob_string, 0, 1, "11"}
+    , {type::blob_string, 0, 1, "22"}
+    , {type::blob_string, 0, 1,  "3"} }
+  , {}
+  }
+
+, { { {"*0\r\n"}}
+  , { {type::array, 0, 0, ""} }
+  , {}
+  }
+
 // type::doublean
 
 , { { {",inf\r\n"}}
@@ -143,6 +156,22 @@ std::vector<test_data_elem> const test_data
 
 , { { {",-inf\r\n"}}
   , { {type::doublean, 0, 0, "-inf"}}
+  , {}
+  }
+
+, { { {",1.23\r\n"}}
+  , { {type::doublean, 0, 0, "1.23"}}
+  , {}
+  }
+
+, { {{",\r\n"}}
+  , {}
+  , {error::empty_field}
+  }
+
+// Bug: The parser should report this is not a double.
+, { {{",er\r\n"}}
+  , { {type::doublean, 0, 0, "er"}}
   , {}
   }
 
@@ -177,6 +206,28 @@ std::vector<test_data_elem> const test_data
 , { {{":1234"}, {"56789\r\n"}}
   , { {type::number, 0, 0, "123456789"}}
   , {}
+  }
+
+// type::streamed_string
+
+, { {{"$?\r\n;0\r\n"}}
+  , { {type::streamed_string,      0, 1, ""}
+    , {type::streamed_string_part, 0, 1, ""} }
+  , {}
+  }
+
+, { {{"$?\r\n;4\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"}}
+  , { {type::streamed_string,      0, 1,      ""}
+    , {type::streamed_string_part, 0, 1,  "Hell"}
+    , {type::streamed_string_part, 0, 1, "o wor"}
+    , {type::streamed_string_part, 0, 1,     "d"}
+    , {type::streamed_string_part, 0, 1,      ""} }
+  , {}
+  }
+
+, { {{"$?\r\n;b\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"}}
+  , { {type::streamed_string, 0, 1, ""} }
+  , {error::not_a_number}
   }
 
 // type::streamed_string_part
@@ -221,6 +272,11 @@ std::vector<test_data_elem> const test_data
 , { {{"$1"}, {"4\r"}, {"\n"}, {"aaaaaaaaaaaaaa\r\n"}}
   , { {type::blob_string,  0, 0, "aaaaaaaaaaaaaa"} }
   , {}
+  }
+
+, { {{"$l\r\nhh\r\n"}}
+  , {}
+  , {error::not_a_number}
   }
 
 // type::boolean
@@ -313,6 +369,11 @@ std::vector<test_data_elem> const test_data
   , {}
   }
 
+, { {{"+\r\n"}}
+  , { {type::simple_string, 0, 0, ""} }
+  , {}
+  }
+
 // type::set
 
 , { {{"~2\r\n+one\r\n:42\r\n"}}
@@ -370,6 +431,37 @@ std::vector<test_data_elem> const test_data
   , {error::not_a_number}
   }
 
+// type::push
+
+, { {{">4\r\n+pubsub\r\n+message\r\n+some-channel\r\n+some message\r\n"}}
+  , { {type::push,          4, 0,             ""}
+    , {type::simple_string, 0, 1,       "pubsub"}
+    , {type::simple_string, 0, 1,      "message"}
+    , {type::simple_string, 0, 1, "some-channel"}
+    , {type::simple_string, 0, 1, "some message"} }
+  , {}
+  }
+
+// type::attribute
+
+, { {{"|1\r\n+key-popularity\r\n%2\r\n$1\r\na\r\n,0.1923\r\n$1\r\nb\r\n,0.0012\r\n"}}
+  , { {type::attribute,     1, 0,               ""}
+    , {type::simple_string, 0, 1, "key-popularity"}
+    , {type::map,           2, 1,               ""}
+    , {type::blob_string,   0, 2,              "a"}
+    , {type::doublean,      0, 2,         "0.1923"}
+    , {type::blob_string,   0, 2,              "b"}
+    , {type::doublean,      0, 2,         "0.0012"} }
+  , {}
+  }
+
+// Invalid type
+
+, { {{"s11\r\n"}}
+  , {}
+  , {error::invalid_data_type}
+  }
+
 // Miscelaneous
 
 , { { {"*2\r\n%1\r\n$4\r\nname\r\n$4\r\nabcd\r\n%1\r\n$4\r\nname\r\n$4\r\nefgh\r\n"}}
@@ -384,65 +476,6 @@ std::vector<test_data_elem> const test_data
   }
 };
 
-
-#define S01a  "#11\r\n"
-#define S01b  "#f\r\n"
-#define S01c  "#t\r\n"
-#define S01d  "#\r\n"
-
-#define S02a  "$?\r\n;0\r\n"
-#define S02b  "$?\r\n;4\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"
-#define S02c  "$?\r\n;b\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"
-#define S02d  "$?\r\n;d\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"
-
-#define S03a  "%11\r\n"
-#define S03b  "%4\r\n$4\r\nkey1\r\n$6\r\nvalue1\r\n$4\r\nkey2\r\n$6\r\nvalue2\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n"
-#define S03c  "%0\r\n"
-#define S03d  "%rt\r\n$4\r\nkey1\r\n$6\r\nvalue1\r\n$4\r\nkey2\r\n$6\r\nvalue2\r\n"
-
-#define S04a  "*1\r\n:11\r\n"
-#define S04b  "*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"
-#define S04c  "*1\r\n" S03b
-#define S04d  "*1\r\n" S09a
-#define S04e  "*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"
-#define S04f  "*1\r\n*1\r\n$2\r\nab\r\n"
-#define S04g  "*1\r\n*1\r\n*1\r\n*1\r\n*1\r\n*1\r\na\r\n"
-#define S04h  "*0\r\n"
-#define S04i  "*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"
-
-#define S05b  ":11\r\n"
-#define s05c  ":3\r\n"
-#define S05d  ":adf\r\n"
-#define S05e  ":\r\n"
-
-#define S06a  "_\r\n"
-
-#define S07a  ">4\r\n+pubsub\r\n+message\r\n+some-channel\r\n+some message\r\n"
-#define S07b  ">0\r\n"
-
-#define S08a  "|1\r\n+key-popularity\r\n%2\r\n$1\r\na\r\n,0.1923\r\n$1\r\nb\r\n,0.0012\r\n"
-#define S08b  "|0\r\n"
-
-#define S09a  "~6\r\n+orange\r\n+apple\r\n+one\r\n+two\r\n+three\r\n+orange\r\n"
-#define S09b  "~0\r\n"
-
-#define S10a  "-Error\r\n"
-
-#define S11d  ",1.23\r\n"
-#define S11e  ",er\r\n"
-#define S11f  ",\r\n"
-
-#define S12a  "!21\r\nSYNTAX invalid syntax\r\n"
-#define S12c  "!3\r\nfoo\r\n"
-
-#define S14b  "(\r\n"
-
-#define S15a  "+OK\r\n"
-#define S15b  "+\r\n"
-
-#define S16a  "s11\r\n"
-
-#define S17a  "$l\r\nhh\r\n"
 
 void test_wire_to_nodes()
 {
