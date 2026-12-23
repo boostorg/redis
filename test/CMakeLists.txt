@@ -64,7 +64,7 @@ boost_redis_make_test(test_push_parser)
 boost_redis_make_test(test_config)
 boost_redis_make_test(test_parser)
 boost_redis_make_test(test_adapters)
-boost_redis_make_test(test_adapters_nonexhaustive)
+boost_redis_make_test(test_adapters_integrals)
 
 # Tests that require a real Redis server
 if (BOOST_REDIS_INTEGRATION_TESTS)

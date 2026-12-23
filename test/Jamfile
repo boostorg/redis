@@ -94,7 +94,7 @@ local tests =
     test_push_parser
     test_config
     test_parser
-    test_adapters_nonexhaustive
+    test_adapters_integrals
 ;
 
 # Build and run the tests
