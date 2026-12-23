@@ -13,6 +13,7 @@
 #include <boost/redis/resp3/type.hpp>
 #include <boost/redis/response.hpp>
 
+#include <boost/assert/source_location.hpp>
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/detail/error_code.hpp>
 #include <boost/system/error_code.hpp>
@@ -21,6 +22,7 @@
 #include "sansio_utils.hpp"
 #include "std_operators.hpp"
 
+#include <cstdint>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -61,12 +63,28 @@ error_code do_parse(std::string_view from, T& into)
 }
 
 // --- Integral types ---
+template <class T>
+void do_test_integrals_success(
+   std::string_view input,
+   T expected,
+   boost::source_location loc = BOOST_CURRENT_LOCATION)
+{
+   response<T> value;
+   bool ok = true;
+   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
+   ok &= BOOST_TEST_EQ(value, response<T>(expected));
+   if (!ok)
+      std::cerr << "  Called from " << loc << std::endl;
+}
+
 void test_integrals()
 {
-   response<int> value;
-   auto const msg = ":42\r\n"sv;
-   BOOST_TEST_EQ(do_parse(msg, value), error_code());
-   BOOST_TEST_EQ(value, response<int>(42));
+   // int8_t
+   do_test_integrals_success(":42\r\n"sv, std::int8_t(42));
+   // TODO: int8 negative, min and max
+
+   // TODO: int16, int32, int64, uint8, uint16, uint32, uint64
+   // TODO: signed char, unsigned char, short, unsigned short, int, unsigned int, long, unsigned long, long long, unsigned long long
 }
 
 }  // namespace
