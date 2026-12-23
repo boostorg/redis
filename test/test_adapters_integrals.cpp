@@ -29,8 +29,6 @@ using boost::system::error_code;
 
 namespace {
 
-// Adapter tests that don't cover all bit patterns, like test_adapters.cpp does
-
 template <class T>
 error_code do_parse(std::string_view from, T& into)
 {
@@ -45,7 +43,6 @@ error_code do_parse(std::string_view from, T& into)
    return {};
 }
 
-// --- Integral types ---
 template <class T>
 void do_test_integrals_success(
    std::string_view input,
@@ -326,6 +323,16 @@ void test_integrals_unrelated_resp3_types()
    do_test_integrals_error<int>("=8\r\ntxt:1234\r\n"sv, error::not_a_number);
 }
 
+// A node with type number but containing rubbish yields an error.
+// The parser can't fully validate the number, so these tests add value.
+void test_bad_number()
+{
+   do_test_integrals_error<int>(":\r\n"sv, error::empty_field);
+   do_test_integrals_error<int>(":0xabdc\r\n"sv, error::not_a_number);
+   do_test_integrals_error<int>(":gibberish\r\n"sv, error::not_a_number);
+   do_test_integrals_error<int>(":\0\r\n"sv, error::not_a_number);
+}
+
 }  // namespace
 
 int main()
@@ -336,6 +343,7 @@ int main()
 
    test_integrals_out_of_range();
    test_integrals_unrelated_resp3_types();
+   test_bad_number();
 
    return boost::report_errors();
 }
