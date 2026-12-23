@@ -6,8 +6,6 @@
 
 #include <boost/redis/error.hpp>
 
-#include <boost/assert.hpp>
-
 namespace boost::redis {
 namespace detail {
 
