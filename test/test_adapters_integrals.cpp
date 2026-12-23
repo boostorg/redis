@@ -312,6 +312,7 @@ void test_bad_number()
    do_test_error<int>(":\r\n"sv, error::empty_field);
    do_test_error<int>(":0xabdc\r\n"sv, error::not_a_number);
    do_test_error<int>(":gibberish\r\n"sv, error::not_a_number);
+   do_test_error<int>(":42trailing_chars\r\n"sv, error::not_a_number);
    do_test_error<int>(":\0\r\n"sv, error::not_a_number);
 }
 

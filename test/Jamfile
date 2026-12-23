@@ -95,6 +95,7 @@ local tests =
     test_config
     test_parser
     test_adapters_integrals
+    test_adapters_double
 ;
 
 # Build and run the tests
