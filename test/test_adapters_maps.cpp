@@ -75,95 +75,241 @@ void do_test_success(
 
 void test_map()
 {
-   // clang-format off
    do_test_success(
       "%1\r\n:123\r\n:456\r\n"sv,
-      std::map<int, int>{{123, 456}}
-   );
-   
+      std::map<int, int>{
+         {123, 456}
+   });
+
    do_test_success(
       "%1\r\n+123\r\n+456\r\n"sv,
-      std::map<int, int>{{123, 456}}
-   );  // int conversions work
+      std::map<int, int>{
+         {123, 456}
+   });  // int conversions work
 
    do_test_success(
       "%1\r\n:123\r\n+abc\r\n"sv,
-      std::map<int, std::string>{{123, "abc"}}
-   );
+      std::map<int, std::string>{
+         {123, "abc"}
+   });
 
    do_test_success(
       "%1\r\n+abc\r\n:123\r\n"sv,
-      std::map<std::string, int>{{"abc", 123}}
-   );
+      std::map<std::string, int>{
+         {"abc", 123}
+   });
 
    do_test_success(
       "%1\r\n:abc\r\n:def\r\n"sv,
-      std::map<std::string, std::string>{{"abc", "def"}}
-   );
+      std::map<std::string, std::string>{
+         {"abc", "def"}
+   });
 
    // Optionals
    do_test_success(
       "%1\r\n:123\r\n:456\r\n"sv,
-      std::map<int, std::optional<int>>{{123, {456}}}
-   );
+      std::map<int, std::optional<int>>{
+         {123, {456}}
+   });
 
    do_test_success(
       "%1\r\n:123\r\n_\r\n"sv,
-      std::map<int, std::optional<int>>{{123, std::nullopt}}
-   );
+      std::map<int, std::optional<int>>{
+         {123, std::nullopt}
+   });
 
    // Empty values
-   do_test_success(
-      "%0\r\n"sv,
-      std::map<std::string, std::string>{}
-   );
+   do_test_success("%0\r\n"sv, std::map<std::string, std::string>{});
 
    // Duplicate key
    do_test_success(
       "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
-      std::map<std::string, std::string>{{"ab", "ef"}}
-   );
-   // clang-format on
+      std::map<std::string, std::string>{
+         {"ab", "ef"}
+   });
 }
 
 void test_unordered_map()
 {
-   // clang-format off
    // Scalars
    do_test_success(
       "%1\r\n:123\r\n:456\r\n"sv,
-      std::unordered_map<int, int>{{123, 456}}
-   );
-   
+      std::unordered_map<int, int>{
+         {123, 456}
+   });
+
    do_test_success(
       "%1\r\n+abc\r\n:123\r\n"sv,
-      std::unordered_map<std::string, std::string>{{"abc", "123"}}
-   );
+      std::unordered_map<std::string, std::string>{
+         {"abc", "123"}
+   });
 
    // Optionals
    do_test_success(
       "%1\r\n:123\r\n:456\r\n"sv,
-      std::unordered_map<int, std::optional<int>>{{123, {456}}}
-   );
+      std::unordered_map<int, std::optional<int>>{
+         {123, {456}}
+   });
 
    do_test_success(
       "%1\r\n:123\r\n_\r\n"sv,
-      std::unordered_map<int, std::optional<int>>{{123, std::nullopt}}
-   );
+      std::unordered_map<int, std::optional<int>>{
+         {123, std::nullopt}
+   });
 
    // Empty values
-   do_test_success(
-      "%0\r\n"sv,
-      std::unordered_map<std::string, std::string>{}
-   );
+   do_test_success("%0\r\n"sv, std::unordered_map<std::string, std::string>{});
 
    // Duplicate key
    do_test_success(
       "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
-      std::unordered_map<std::string, std::string>{{"ab", "ef"}}
-   );
+      std::unordered_map<std::string, std::string>{
+         {"ab", "ef"}
+   });
+}
 
-   // clang-format on
+void test_multimap()
+{
+   // Scalars
+   do_test_success(
+      "%1\r\n:123\r\n:456\r\n"sv,
+      std::multimap<int, int>{
+         {123, 456}
+   });
+
+   do_test_success(
+      "%1\r\n+abc\r\n:123\r\n"sv,
+      std::multimap<std::string, std::string>{
+         {"abc", "123"}
+   });
+
+   // Optionals
+   do_test_success(
+      "%1\r\n:123\r\n:456\r\n"sv,
+      std::multimap<int, std::optional<int>>{
+         {123, {456}}
+   });
+
+   do_test_success(
+      "%1\r\n:123\r\n_\r\n"sv,
+      std::multimap<int, std::optional<int>>{
+         {123, std::nullopt}
+   });
+
+   // Empty values
+   do_test_success("%0\r\n"sv, std::multimap<std::string, std::string>{});
+
+   // Several key/value pairs
+   do_test_success(
+      "%2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv,
+      std::multimap<std::string, std::string>{
+         {"ab", "cd"},
+         {"ef", "gh"}
+   });
+
+   // Duplicate keys are kept, in insertion order
+   do_test_success(
+      "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
+      std::multimap<std::string, std::string>{
+         {"ab", "cd"},
+         {"ab", "ef"}
+   });
+}
+
+void test_unordered_multimap()
+{
+   // Scalars
+   do_test_success(
+      "%1\r\n:123\r\n:456\r\n"sv,
+      std::unordered_multimap<int, int>{
+         {123, 456}
+   });
+
+   do_test_success(
+      "%1\r\n+abc\r\n:123\r\n"sv,
+      std::unordered_multimap<std::string, std::string>{
+         {"abc", "123"}
+   });
+
+   // Optionals
+   do_test_success(
+      "%1\r\n:123\r\n:456\r\n"sv,
+      std::unordered_multimap<int, std::optional<int>>{
+         {123, {456}}
+   });
+
+   do_test_success(
+      "%1\r\n:123\r\n_\r\n"sv,
+      std::unordered_multimap<int, std::optional<int>>{
+         {123, std::nullopt}
+   });
+
+   // Empty values
+   do_test_success("%0\r\n"sv, std::unordered_multimap<std::string, std::string>{});
+
+   // Several key/value pairs
+   do_test_success(
+      "%2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv,
+      std::unordered_multimap<std::string, std::string>{
+         {"ab", "cd"},
+         {"ef", "gh"}
+   });
+
+   // Duplicate keys are kept
+   do_test_success(
+      "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
+      std::unordered_multimap<std::string, std::string>{
+         {"ab", "cd"},
+         {"ab", "ef"}
+   });
+}
+
+void test_vector_pair()
+{
+   // Scalars
+   do_test_success(
+      "%1\r\n:123\r\n:456\r\n"sv,
+      std::vector<std::pair<int, int>>{
+         {123, 456}
+   });
+
+   do_test_success(
+      "%1\r\n+abc\r\n:123\r\n"sv,
+      std::vector<std::pair<std::string, std::string>>{
+         {"abc", "123"}
+   });
+
+   // Optionals
+   do_test_success(
+      "%1\r\n:123\r\n:456\r\n"sv,
+      std::vector<std::pair<int, std::optional<int>>>{
+         {123, {456}}
+   });
+
+   do_test_success(
+      "%1\r\n:123\r\n_\r\n"sv,
+      std::vector<std::pair<int, std::optional<int>>>{
+         {123, std::nullopt}
+   });
+
+   // Empty values
+   do_test_success("%0\r\n"sv, std::vector<std::pair<std::string, std::string>>{});
+
+   // Several key/value pairs, in the order they were received
+   do_test_success(
+      "%2\r\n+ef\r\n+gh\r\n+ab\r\n+cd\r\n"sv,
+      std::vector<std::pair<std::string, std::string>>{
+         {"ef", "gh"},
+         {"ab", "cd"}
+   });
+
+   // Duplicate keys are kept
+   do_test_success(
+      "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
+      std::vector<std::pair<std::string, std::string>>{
+         {"ab", "cd"},
+         {"ab", "ef"}
+   });
 }
 
 void test_vector()
@@ -191,42 +337,9 @@ void test_vector()
       std::vector<std::string>{"123", "456", "123", "def"});
 }
 
-void test_todo()
-{
-   // vector<pair<string, string>> works
-   do_test_success(
-      "%1\r\n+123\r\n+456\r\n"sv,
-      std::vector<std::pair<std::string, std::string>>{
-         {"123", "456"}
-   });
-
-   // Duplicate values
-   do_test_success(
-      "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
-      std::multimap<std::string, std::string>{
-         {"ab", "cd"},
-         {"ab", "ef"}
-   });
-
-   do_test_success(
-      "%2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv,
-      std::unordered_map<std::string, std::string>{
-         {"ab", "cd"},
-         {"ef", "gh"}
-   });
-
-   // Duplicate values
-   do_test_success(
-      "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
-      std::unordered_multimap<std::string, std::string>{
-         {"ab", "cd"},
-         {"ab", "ef"}
-   });
-
-   // Custom allocator/comparison functions/hash
-   // Attribute type
-   // Empty values
-}
+// Custom allocator/comparison functions/hash
+// Attribute type
+// Empty values
 
 // void do_test_error(
 //    std::string_view input,
@@ -283,8 +396,10 @@ int main()
 {
    test_map();
    test_unordered_map();
+   test_multimap();
+   test_unordered_multimap();
+   test_vector_pair();
    test_vector();
-   test_todo();
 
    return boost::report_errors();
 }
