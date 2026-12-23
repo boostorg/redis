@@ -79,6 +79,8 @@ void test_error_values()
    check_value(boost::redis::error::sync_receive_push_failed);
    check_value(boost::redis::error::incompatible_node_depth);
    check_value(boost::redis::error::resp3_hello);
+   check_value(boost::redis::error::unix_sockets_unsupported);
+   check_value(boost::redis::error::unix_sockets_ssl_unsupported);
    check_value(boost::redis::error::exceeds_maximum_read_buffer_size);
    check_value(boost::redis::error::write_timeout);
    check_value(boost::redis::error::sentinel_unix_sockets_unsupported);
@@ -86,6 +88,7 @@ void test_error_values()
    check_value(boost::redis::error::role_check_failed);
    check_value(boost::redis::error::expects_resp3_string);
    check_value(boost::redis::error::expects_resp3_array);
+   check_value(boost::redis::error::already_running);
 }
 
 // An unknown code doesn't cause UB
