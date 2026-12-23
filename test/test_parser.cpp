@@ -3,6 +3,7 @@
  * Distributed under the Boost Software License, Version 1.0. (See
  * accompanying file LICENSE.txt)
  */
+// clang-format off
 
 #include <boost/redis/error.hpp>
 #include <boost/redis/resp3/node.hpp>
@@ -12,12 +13,13 @@
 #include <boost/core/lightweight_test.hpp>
 
 #include <iostream>
+#include <ostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "print_node.hpp"
 #include "sansio_utils.hpp"
-#include "std_operators.hpp"
 
 using namespace boost::redis;
 
@@ -32,6 +34,22 @@ using resp3::parse;
 namespace resp3 = boost::redis::resp3;
 
 namespace {
+
+// TODO: this is duplicated
+void print_resp3_str(std::ostream& os, std::string_view str)
+{
+   os << '"';
+   for (auto const c: str) {
+      if (c == '\r') {
+         os << "\\r";
+      } else if (c == '\n') {
+         os << "\\n";
+      } else {
+         os << c;
+      }
+   }
+   os << '"';
+}
 
 // Adapter that just stores the nodes it receives.
 struct node_receiver {
@@ -95,7 +113,13 @@ void check_resp3_to_nodes(test_data_elem const& data)
       );
 
    if (!res1 || !res2) {
-      std::cout << "Failed on input: " << data.parts << std::endl;
+      std::cout << "Failed on input: \n";
+      for (auto part: data.parts)
+      {
+         std::cout << "  ";
+         print_resp3_str(std::cout, part);
+         std::cout << "\n";
+      }
    }
 }
 
@@ -133,6 +157,19 @@ std::vector<test_data_elem> const test_data
   , {error::empty_field}
   }
 
+, { { {"*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"}}
+  , { {type::array,       3, 0,   ""}
+    , {type::blob_string, 0, 1, "11"}
+    , {type::blob_string, 0, 1, "22"}
+    , {type::blob_string, 0, 1,  "3"} }
+  , {}
+  }
+
+, { { {"*0\r\n"}}
+  , { {type::array, 0, 0, ""} }
+  , {}
+  }
+
 // type::doublean
 
 , { { {",inf\r\n"}}
@@ -142,6 +179,22 @@ std::vector<test_data_elem> const test_data
 
 , { { {",-inf\r\n"}}
   , { {type::doublean, 0, 0, "-inf"}}
+  , {}
+  }
+
+, { { {",1.23\r\n"}}
+  , { {type::doublean, 0, 0, "1.23"}}
+  , {}
+  }
+
+, { {{",\r\n"}}
+  , {}
+  , {error::empty_field}
+  }
+
+// Bug: The parser should report this is not a double.
+, { {{",er\r\n"}}
+  , { {type::doublean, 0, 0, "er"}}
   , {}
   }
 
@@ -176,6 +229,28 @@ std::vector<test_data_elem> const test_data
 , { {{":1234"}, {"56789\r\n"}}
   , { {type::number, 0, 0, "123456789"}}
   , {}
+  }
+
+// type::streamed_string
+
+, { {{"$?\r\n;0\r\n"}}
+  , { {type::streamed_string,      0, 1, ""}
+    , {type::streamed_string_part, 0, 1, ""} }
+  , {}
+  }
+
+, { {{"$?\r\n;4\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"}}
+  , { {type::streamed_string,      0, 1,      ""}
+    , {type::streamed_string_part, 0, 1,  "Hell"}
+    , {type::streamed_string_part, 0, 1, "o wor"}
+    , {type::streamed_string_part, 0, 1,     "d"}
+    , {type::streamed_string_part, 0, 1,      ""} }
+  , {}
+  }
+
+, { {{"$?\r\n;b\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"}}
+  , { {type::streamed_string, 0, 1, ""} }
+  , {error::not_a_number}
   }
 
 // type::streamed_string_part
@@ -220,6 +295,11 @@ std::vector<test_data_elem> const test_data
 , { {{"$1"}, {"4\r"}, {"\n"}, {"aaaaaaaaaaaaaa\r\n"}}
   , { {type::blob_string,  0, 0, "aaaaaaaaaaaaaa"} }
   , {}
+  }
+
+, { {{"$l\r\nhh\r\n"}}
+  , {}
+  , {error::not_a_number}
   }
 
 // type::boolean
@@ -312,6 +392,11 @@ std::vector<test_data_elem> const test_data
   , {}
   }
 
+, { {{"+\r\n"}}
+  , { {type::simple_string, 0, 0, ""} }
+  , {}
+  }
+
 // type::set
 
 , { {{"~2\r\n+one\r\n:42\r\n"}}
@@ -369,6 +454,37 @@ std::vector<test_data_elem> const test_data
   , {error::not_a_number}
   }
 
+// type::push
+
+, { {{">4\r\n+pubsub\r\n+message\r\n+some-channel\r\n+some message\r\n"}}
+  , { {type::push,          4, 0,             ""}
+    , {type::simple_string, 0, 1,       "pubsub"}
+    , {type::simple_string, 0, 1,      "message"}
+    , {type::simple_string, 0, 1, "some-channel"}
+    , {type::simple_string, 0, 1, "some message"} }
+  , {}
+  }
+
+// type::attribute
+
+, { {{"|1\r\n+key-popularity\r\n%2\r\n$1\r\na\r\n,0.1923\r\n$1\r\nb\r\n,0.0012\r\n"}}
+  , { {type::attribute,     1, 0,               ""}
+    , {type::simple_string, 0, 1, "key-popularity"}
+    , {type::map,           2, 1,               ""}
+    , {type::blob_string,   0, 2,              "a"}
+    , {type::doublean,      0, 2,         "0.1923"}
+    , {type::blob_string,   0, 2,              "b"}
+    , {type::doublean,      0, 2,         "0.0012"} }
+  , {}
+  }
+
+// Invalid type
+
+, { {{"s11\r\n"}}
+  , {}
+  , {error::invalid_data_type}
+  }
+
 // Miscelaneous
 
 , { { {"*2\r\n%1\r\n$4\r\nname\r\n$4\r\nabcd\r\n%1\r\n$4\r\nname\r\n$4\r\nefgh\r\n"}}
@@ -382,6 +498,7 @@ std::vector<test_data_elem> const test_data
   , {}
   }
 };
+
 
 void test_wire_to_nodes()
 {
@@ -397,3 +514,5 @@ int main()
    test_wire_to_nodes();
    return boost::report_errors();
 }
+
+// clang-format on
