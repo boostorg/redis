@@ -51,6 +51,15 @@ template <> struct is_integral_number<wchar_t> : std::false_type { };
 template <> struct is_integral_number<char8_t> : std::false_type { };
 #endif
 
+template <class T>
+bool call_from_chars(std::string_view from, T& into)
+{
+   const auto first = from.data();
+   const auto last = first + from.size();
+   auto const res = std::from_chars(first, last, into);
+   return res.ec == std::errc() && res.ptr == last;
+}
+
 template <class T, bool = is_integral_number<T>::value>
 struct converter;
 
@@ -59,8 +68,7 @@ struct converter<T, true> {
    template <class String>
    static void apply(T& i, resp3::basic_node<String> const& node, system::error_code& ec)
    {
-      auto const res = std::from_chars(node.value.data(), node.value.data() + node.value.size(), i);
-      if (res.ec != std::errc())
+      if (!call_from_chars(node.value, i))
          ec = redis::error::not_a_number;
    }
 };
@@ -89,8 +97,7 @@ struct converter<double, false> {
       if (d == HUGE_VAL || d == 0)
          ec = redis::error::not_a_double;
 #else
-      auto const res = std::from_chars(node.value.data(), node.value.data() + node.value.size(), d);
-      if (res.ec != std::errc())
+      if (!call_from_chars(node.value, d))
          ec = redis::error::not_a_double;
 #endif  // _LIBCPP_VERSION
    }
@@ -131,7 +138,7 @@ struct from_bulk_impl<std::optional<T>> {
       system::error_code& ec)
    {
       if (node.data_type == resp3::type::null) {
-        op.reset();
+         op.reset();
       } else {
          op.emplace(T{});
          converter<T>::apply(op.value(), node, ec);

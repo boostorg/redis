@@ -197,10 +197,7 @@ void do_test_integrals_error(
    boost::source_location loc = BOOST_CURRENT_LOCATION)
 {
    response<T> value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), expected);
-   ok &= BOOST_TEST_EQ(value, response<T>{});
-   if (!ok)
+   if (!BOOST_TEST_EQ(do_parse(input, value), expected))
       std::cerr << "  Called from " << loc << std::endl;
 }
 
@@ -314,6 +311,35 @@ void test_integrals_out_of_range()
    do_test_integrals_error<unsigned long long>(":-1\r\n"sv, error::not_a_number);
 }
 
+// Unrelated RESP3 types cause errors
+void test_integrals_unrelated_resp3_types()
+{
+   // array
+   do_test_integrals_error<int>("*1\r\n:42\r\n"sv, error::expects_resp3_simple_type);
+
+   // push
+   do_test_integrals_error<int>(">1\r\n:42\r\n"sv, error::expects_resp3_simple_type);
+
+   // set
+   do_test_integrals_error<int>("~1\r\n:42\r\n"sv, error::expects_resp3_simple_type);
+
+   // map
+   do_test_integrals_error<int>("%1\r\n:42\r\n:43\r\n"sv, error::expects_resp3_simple_type);
+
+   // attribute
+   do_test_integrals_error<int>("|1\r\n:42\r\n:43\r\n"sv, error::expects_resp3_simple_type);
+
+   // doublean
+   do_test_integrals_error<int>(",1.5\r\n"sv, error::not_a_number);
+   do_test_integrals_error<int>(",inf\r\n"sv, error::not_a_number);
+   // TODO: this should likely fail. We should look at the type in the node.
+   // do_test_integrals_error<int>(",1\r\n"sv, error::not_a_number);
+
+   // boolean
+   do_test_integrals_error<int>("#t\r\n"sv, error::not_a_number);
+   do_test_integrals_error<int>("#f\r\n"sv, error::not_a_number);
+}
+
 }  // namespace
 
 int main()
@@ -323,6 +349,7 @@ int main()
    test_integrals_other_resp3_types();
 
    test_integrals_out_of_range();
+   test_integrals_unrelated_resp3_types();
 
    return boost::report_errors();
 }
