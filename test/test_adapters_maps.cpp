@@ -16,8 +16,10 @@
 #include "std_operators.hpp"
 
 #include <cmath>
+#include <functional>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -339,33 +341,14 @@ void test_attribute()
 
 // Containers with custom allocators, comparison functions and hashes are supported
 template <class T>
-struct custom_allocator {
-   using value_type = T;
-
-   custom_allocator() = default;
-   template <class U>
-   custom_allocator(custom_allocator<U> const&) noexcept
-   { }
-
-   T* allocate(std::size_t n) { return std::allocator<T>{}.allocate(n); }
-   void deallocate(T* p, std::size_t n) noexcept { std::allocator<T>{}.deallocate(p, n); }
-
+struct custom_allocator : std::allocator<T> {
    friend bool operator==(custom_allocator, custom_allocator) noexcept { return true; }
    friend bool operator!=(custom_allocator, custom_allocator) noexcept { return false; }
 };
 
-// Sorts in descending order
-struct custom_compare {
-   bool operator()(int lhs, int rhs) const noexcept { return lhs > rhs; }
-};
+struct custom_hash : std::hash<int> { };
 
-struct custom_hash {
-   std::size_t operator()(int v) const noexcept { return std::hash<int>{}(v); }
-};
-
-struct custom_equal {
-   bool operator()(int lhs, int rhs) const noexcept { return lhs == rhs; }
-};
+struct custom_equal : std::equal_to<> { };
 
 void test_custom_allocator()
 {
@@ -418,14 +401,14 @@ void test_custom_compare()
 
    do_test_success(
       input,
-      std::map<int, int, custom_compare>{
+      std::map<int, int, std::greater<>>{
          {1, 10},
          {2, 20}
    });
 
    do_test_success(
       input,
-      std::multimap<int, int, custom_compare>{
+      std::multimap<int, int, std::greater<>>{
          {1, 10},
          {2, 20}
    });
@@ -449,7 +432,6 @@ void test_custom_hash()
          {2, 20}
    });
 }
-
 
 template <class T>
 void do_test_error(
