@@ -199,8 +199,111 @@ void do_test_integrals_error(
 // The original value is a number, but it's out of range
 void test_integrals_out_of_range()
 {
+   // Fixed-width types: max + 1 and min - 1
+   // int8_t
    do_test_integrals_error<std::int8_t>(":128\r\n"sv, error::not_a_number);
    do_test_integrals_error<std::int8_t>(":-129\r\n"sv, error::not_a_number);
+
+   // int16_t
+   do_test_integrals_error<std::int16_t>(":32768\r\n"sv, error::not_a_number);
+   do_test_integrals_error<std::int16_t>(":-32769\r\n"sv, error::not_a_number);
+
+   // int32_t
+   do_test_integrals_error<std::int32_t>(":2147483648\r\n"sv, error::not_a_number);
+   do_test_integrals_error<std::int32_t>(":-2147483649\r\n"sv, error::not_a_number);
+
+   // int64_t
+   do_test_integrals_error<std::int64_t>(":9223372036854775808\r\n"sv, error::not_a_number);
+   do_test_integrals_error<std::int64_t>(":-9223372036854775809\r\n"sv, error::not_a_number);
+
+   // uint8_t
+   do_test_integrals_error<std::uint8_t>(":256\r\n"sv, error::not_a_number);
+   do_test_integrals_error<std::uint8_t>(":-1\r\n"sv, error::not_a_number);
+
+   // uint16_t
+   do_test_integrals_error<std::uint16_t>(":65536\r\n"sv, error::not_a_number);
+   do_test_integrals_error<std::uint16_t>(":-1\r\n"sv, error::not_a_number);
+
+   // uint32_t
+   do_test_integrals_error<std::uint32_t>(":4294967296\r\n"sv, error::not_a_number);
+   do_test_integrals_error<std::uint32_t>(":-1\r\n"sv, error::not_a_number);
+
+   // uint64_t
+   do_test_integrals_error<std::uint64_t>(":18446744073709551616\r\n"sv, error::not_a_number);
+   do_test_integrals_error<std::uint64_t>(":-1\r\n"sv, error::not_a_number);
+
+   // Types with unspecified width: a value that doesn't fit in any integral type
+   // (> 2^128) and, for unsigned types, -1
+
+   // signed char
+   do_test_integrals_error<signed char>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   do_test_integrals_error<signed char>(
+      ":-100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+
+   // unsigned char
+   do_test_integrals_error<unsigned char>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   do_test_integrals_error<unsigned char>(":-1\r\n"sv, error::not_a_number);
+
+   // short
+   do_test_integrals_error<short>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   do_test_integrals_error<short>(
+      ":-100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+
+   // unsigned short
+   do_test_integrals_error<unsigned short>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   do_test_integrals_error<unsigned short>(":-1\r\n"sv, error::not_a_number);
+
+   // int
+   do_test_integrals_error<int>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   do_test_integrals_error<int>(
+      ":-100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+
+   // unsigned int
+   do_test_integrals_error<unsigned int>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   do_test_integrals_error<unsigned int>(":-1\r\n"sv, error::not_a_number);
+
+   // long
+   do_test_integrals_error<long>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   do_test_integrals_error<long>(
+      ":-100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+
+   // unsigned long
+   do_test_integrals_error<unsigned long>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   do_test_integrals_error<unsigned long>(":-1\r\n"sv, error::not_a_number);
+
+   // long long
+   do_test_integrals_error<long long>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   do_test_integrals_error<long long>(
+      ":-100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+
+   // unsigned long long
+   do_test_integrals_error<unsigned long long>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   do_test_integrals_error<unsigned long long>(":-1\r\n"sv, error::not_a_number);
 }
 
 }  // namespace
