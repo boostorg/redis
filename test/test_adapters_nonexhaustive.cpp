@@ -182,6 +182,14 @@ void test_integrals_success()
    do_test_integrals_success(":0\r\n"sv, 0ull);
 }
 
+// We allow conversions to integers from other RESP3 types.
+// GET returns RESP3 strings, but users store integers there, so this must work.
+void test_integrals_other_resp3_types()
+{
+   do_test_integrals_success("$4\r\n1234\r\n"sv, 1234);
+   do_test_integrals_success("(1234\r\n"sv, 1234);
+}
+
 template <class T>
 void do_test_integrals_error(
    std::string_view input,
@@ -312,6 +320,8 @@ int main()
 {
    // Simple adapters
    test_integrals_success();
+   test_integrals_other_resp3_types();
+
    test_integrals_out_of_range();
 
    return boost::report_errors();
