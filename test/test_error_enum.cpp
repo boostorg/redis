@@ -10,6 +10,7 @@
 
 #include <iostream>
 #include <string>
+#include <system_error>
 #include <type_traits>
 
 namespace {
@@ -34,6 +35,14 @@ void check_error(boost::redis::error ev)
       static_cast<underlying_t>(ev),
       ec.category().default_error_condition(static_cast<underlying_t>(ev))));
    ok &= BOOST_TEST(cat.equivalent(ec, static_cast<underlying_t>(ev)));
+
+   // We can construct a std::error_code from the value
+   std::error_code std_ec{ev};
+   ok &= BOOST_TEST_EQ(std_ec, ec);
+
+   // We can construct a boost::system::error_code from the value
+   boost::system::error_code sys_ec{ev};
+   ok &= BOOST_TEST_EQ(sys_ec, ec);
 
    if (!ok)
       std::cerr << "  Failure occurred with ev = " << static_cast<underlying_t>(ev) << std::endl;
