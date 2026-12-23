@@ -44,6 +44,42 @@ using boost::system::error_code;
 
 namespace {
 
+// A user-defined type, to check that adapters use the boost_redis_from_bulk customization point
+struct custom_value {
+   bool is_magic{false};
+
+   friend bool operator==(custom_value lhs, custom_value rhs) noexcept
+   {
+      return lhs.is_magic == rhs.is_magic;
+   }
+   friend bool operator<(custom_value lhs, custom_value rhs) noexcept
+   {
+      return lhs.is_magic < rhs.is_magic;
+   }
+   friend std::ostream& operator<<(std::ostream& os, custom_value v)
+   {
+      return os << "custom_value{" << v.is_magic << "}";
+   }
+};
+
+void boost_redis_from_bulk(custom_value& to, resp3::node_view const& node, error_code&)
+{
+   to.is_magic = node.value == "magic";
+}
+
+}  // namespace
+
+namespace std {
+
+template <>
+struct hash<custom_value> {
+   std::size_t operator()(custom_value v) const noexcept { return std::hash<bool>{}(v.is_magic); }
+};
+
+}  // namespace std
+
+namespace {
+
 // TODO: duplicated
 template <class T>
 error_code do_parse(std::string_view from, T& into)
@@ -337,6 +373,71 @@ void test_vector()
       std::vector<std::string>{"123", "456", "123", "def"});
 }
 
+// Types implementing boost_redis_from_bulk can be used as keys and values
+template <class K, class V>
+using vector_of_pairs = std::vector<std::pair<K, V>>;
+
+template <template <class...> class Map>
+void test_custom_value_map()
+{
+   // As key
+   do_test_success(
+      "%2\r\n+magic\r\n:1\r\n+other\r\n:2\r\n"sv,
+      Map<custom_value, int>{
+         {custom_value{true},  1},
+         {custom_value{false}, 2}
+   });
+
+   // As value
+   do_test_success(
+      "%2\r\n:1\r\n+magic\r\n:2\r\n+other\r\n"sv,
+      Map<int, custom_value>{
+         {1, custom_value{true} },
+         {2, custom_value{false}}
+   });
+
+   // As key and value
+   do_test_success(
+      "%1\r\n+magic\r\n+other\r\n"sv,
+      Map<custom_value, custom_value>{
+         {custom_value{true}, custom_value{false}}
+   });
+
+   // TODO: optional here should work
+   // // Optional, as key
+   // do_test_success(
+   //    "%2\r\n+magic\r\n:1\r\n_\r\n:2\r\n"sv,
+   //    Map<std::optional<custom_value>, int>{
+   //       {custom_value{true}, 1},
+   //       {std::nullopt,       2}
+   // });
+
+   // // Optional, as value
+   // do_test_success(
+   //    "%2\r\n:1\r\n+magic\r\n:2\r\n_\r\n"sv,
+   //    Map<int, std::optional<custom_value>>{
+   //       {1, custom_value{true}},
+   //       {2, std::nullopt      }
+   // });
+}
+
+void test_custom_value()
+{
+   test_custom_value_map<std::map>();
+   test_custom_value_map<std::unordered_map>();
+   test_custom_value_map<std::multimap>();
+   test_custom_value_map<std::unordered_multimap>();
+   test_custom_value_map<vector_of_pairs>();
+
+   // vector
+   do_test_success(
+      "%1\r\n+magic\r\n+other\r\n"sv,
+      std::vector<custom_value>{custom_value{true}, custom_value{false}});
+   do_test_success(
+      "%1\r\n+magic\r\n_\r\n"sv,
+      std::vector<std::optional<custom_value>>{custom_value{true}, std::nullopt});
+}
+
 // Custom allocator/comparison functions/hash
 // Attribute type
 // Empty values
@@ -400,6 +501,7 @@ int main()
    test_unordered_multimap();
    test_vector_pair();
    test_vector();
+   test_custom_value();
 
    return boost::report_errors();
 }
