@@ -3,6 +3,7 @@
  * Distributed under the Boost Software License, Version 1.0. (See
  * accompanying file LICENSE.txt)
  */
+// clang-format off
 
 #include <boost/redis/error.hpp>
 #include <boost/redis/resp3/node.hpp>
@@ -383,6 +384,66 @@ std::vector<test_data_elem> const test_data
   }
 };
 
+
+#define S01a  "#11\r\n"
+#define S01b  "#f\r\n"
+#define S01c  "#t\r\n"
+#define S01d  "#\r\n"
+
+#define S02a  "$?\r\n;0\r\n"
+#define S02b  "$?\r\n;4\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"
+#define S02c  "$?\r\n;b\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"
+#define S02d  "$?\r\n;d\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"
+
+#define S03a  "%11\r\n"
+#define S03b  "%4\r\n$4\r\nkey1\r\n$6\r\nvalue1\r\n$4\r\nkey2\r\n$6\r\nvalue2\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n"
+#define S03c  "%0\r\n"
+#define S03d  "%rt\r\n$4\r\nkey1\r\n$6\r\nvalue1\r\n$4\r\nkey2\r\n$6\r\nvalue2\r\n"
+
+#define S04a  "*1\r\n:11\r\n"
+#define S04b  "*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"
+#define S04c  "*1\r\n" S03b
+#define S04d  "*1\r\n" S09a
+#define S04e  "*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"
+#define S04f  "*1\r\n*1\r\n$2\r\nab\r\n"
+#define S04g  "*1\r\n*1\r\n*1\r\n*1\r\n*1\r\n*1\r\na\r\n"
+#define S04h  "*0\r\n"
+#define S04i  "*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"
+
+#define S05b  ":11\r\n"
+#define s05c  ":3\r\n"
+#define S05d  ":adf\r\n"
+#define S05e  ":\r\n"
+
+#define S06a  "_\r\n"
+
+#define S07a  ">4\r\n+pubsub\r\n+message\r\n+some-channel\r\n+some message\r\n"
+#define S07b  ">0\r\n"
+
+#define S08a  "|1\r\n+key-popularity\r\n%2\r\n$1\r\na\r\n,0.1923\r\n$1\r\nb\r\n,0.0012\r\n"
+#define S08b  "|0\r\n"
+
+#define S09a  "~6\r\n+orange\r\n+apple\r\n+one\r\n+two\r\n+three\r\n+orange\r\n"
+#define S09b  "~0\r\n"
+
+#define S10a  "-Error\r\n"
+
+#define S11d  ",1.23\r\n"
+#define S11e  ",er\r\n"
+#define S11f  ",\r\n"
+
+#define S12a  "!21\r\nSYNTAX invalid syntax\r\n"
+#define S12c  "!3\r\nfoo\r\n"
+
+#define S14b  "(\r\n"
+
+#define S15a  "+OK\r\n"
+#define S15b  "+\r\n"
+
+#define S16a  "s11\r\n"
+
+#define S17a  "$l\r\nhh\r\n"
+
 void test_wire_to_nodes()
 {
    for (auto const& elem: test_data) {
@@ -397,3 +458,5 @@ int main()
    test_wire_to_nodes();
    return boost::report_errors();
 }
+
+// clang-format on
