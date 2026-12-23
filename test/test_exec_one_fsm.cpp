@@ -36,6 +36,7 @@ using boost::system::error_code;
 using boost::asio::cancellation_type_t;
 using parse_event = any_adapter::parse_event;
 using resp3::type;
+using boost::redis::resp3::parser;
 
 // Operators
 static const char* to_string(exec_one_action_type value)
@@ -192,10 +193,12 @@ void test_short_reads()
    // Verify the adapter calls
    const adapter_event expected[] = {
       {parse_event::init},
-      {parse_event::node, {type::blob_string, 0u, 0u, "hello"}},
+      {parse_event::node, {type::blob_string, 5u, 0u, "he"}},
+      {parse_event::node, {type::blob_string, 0u, 0u, "llo"}},
       {parse_event::done},
       {parse_event::init},
       {parse_event::node, {type::array, 1u, 0u, ""}},
+      {parse_event::node, {type::simple_string, parser::unknown_size, 1u, ""}},
       {parse_event::node, {type::simple_string, 0u, 1u, "goodbye"}},
       {parse_event::done},
    };
