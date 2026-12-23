@@ -56,8 +56,8 @@ namespace std
 
 std::ostream& operator<<(std::ostream& os, std::string_view const& elem);
 
-template <class T>
-std::ostream& operator<<(std::ostream& os, std::vector<T> const& v)
+template <class T, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::vector<T, Allocator> const& v)
 {
    return boost::redis::print_container(os, v);
 }
@@ -80,32 +80,36 @@ std::ostream& operator<<(std::ostream& os, std::pair<Key, Value> const& p)
    return os;
 }
 
-template <class Key, class Value>
-std::ostream& operator<<(std::ostream& os, std::map<Key, Value> const& m)
+template <class Key, class Value, class Compare, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::map<Key, Value, Compare, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }
 
-template <class Key>
-std::ostream& operator<<(std::ostream& os, std::set<Key> const& m)
+template <class Key, class Compare, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::set<Key, Compare, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }
 
-template <class Key, class Value>
-std::ostream& operator<<(std::ostream& os, std::multimap<Key, Value> const& m)
+template <class Key, class Value, class Compare, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::multimap<Key, Value, Compare, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }
 
-template <class Key, class Value>
-std::ostream& operator<<(std::ostream& os, std::unordered_multimap<Key, Value> const& m)
+template <class Key, class Value, class Hash, class KeyEqual, class Allocator>
+std::ostream& operator<<(
+   std::ostream& os,
+   std::unordered_multimap<Key, Value, Hash, KeyEqual, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }
 
-template <class Key, class Value>
-std::ostream& operator<<(std::ostream& os, std::unordered_map<Key, Value> const& m)
+template <class Key, class Value, class Hash, class KeyEqual, class Allocator>
+std::ostream& operator<<(
+   std::ostream& os,
+   std::unordered_map<Key, Value, Hash, KeyEqual, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }

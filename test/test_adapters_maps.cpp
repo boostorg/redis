@@ -337,7 +337,119 @@ void test_attribute()
    });
 }
 
-// Custom allocator/comparison functions/hash
+// Containers with custom allocators, comparison functions and hashes are supported
+template <class T>
+struct custom_allocator {
+   using value_type = T;
+
+   custom_allocator() = default;
+   template <class U>
+   custom_allocator(custom_allocator<U> const&) noexcept
+   { }
+
+   T* allocate(std::size_t n) { return std::allocator<T>{}.allocate(n); }
+   void deallocate(T* p, std::size_t n) noexcept { std::allocator<T>{}.deallocate(p, n); }
+
+   friend bool operator==(custom_allocator, custom_allocator) noexcept { return true; }
+   friend bool operator!=(custom_allocator, custom_allocator) noexcept { return false; }
+};
+
+// Sorts in descending order
+struct custom_compare {
+   bool operator()(int lhs, int rhs) const noexcept { return lhs > rhs; }
+};
+
+struct custom_hash {
+   std::size_t operator()(int v) const noexcept { return std::hash<int>{}(v); }
+};
+
+struct custom_equal {
+   bool operator()(int lhs, int rhs) const noexcept { return lhs == rhs; }
+};
+
+void test_custom_allocator()
+{
+   constexpr auto input = "%2\r\n:1\r\n:10\r\n:2\r\n:20\r\n"sv;
+   using pair_alloc = custom_allocator<std::pair<int const, int>>;
+
+   do_test_success(
+      input,
+      std::map<int, int, std::less<int>, pair_alloc>{
+         {1, 10},
+         {2, 20}
+   });
+
+   do_test_success(
+      input,
+      std::multimap<int, int, std::less<int>, pair_alloc>{
+         {1, 10},
+         {2, 20}
+   });
+
+   // TODO: unordered containers with custom allocators should work.
+   // impl_map's unordered_map/unordered_multimap specializations lack the mapped type
+   // do_test_success(
+   //    input,
+   //    std::unordered_map<int, int, std::hash<int>, std::equal_to<int>, pair_alloc>{
+   //       {1, 10},
+   //       {2, 20}
+   // });
+
+   // do_test_success(
+   //    input,
+   //    std::unordered_multimap<int, int, std::hash<int>, std::equal_to<int>, pair_alloc>{
+   //       {1, 10},
+   //       {2, 20}
+   // });
+
+   do_test_success(
+      input,
+      std::vector<std::pair<int, int>, custom_allocator<std::pair<int, int>>>{
+         {1, 10},
+         {2, 20}
+   });
+
+   do_test_success(input, std::vector<int, custom_allocator<int>>{1, 10, 2, 20});
+}
+
+void test_custom_compare()
+{
+   constexpr auto input = "%2\r\n:1\r\n:10\r\n:2\r\n:20\r\n"sv;
+
+   do_test_success(
+      input,
+      std::map<int, int, custom_compare>{
+         {1, 10},
+         {2, 20}
+   });
+
+   do_test_success(
+      input,
+      std::multimap<int, int, custom_compare>{
+         {1, 10},
+         {2, 20}
+   });
+}
+
+void test_custom_hash()
+{
+   constexpr auto input = "%2\r\n:1\r\n:10\r\n:2\r\n:20\r\n"sv;
+
+   do_test_success(
+      input,
+      std::unordered_map<int, int, custom_hash, custom_equal>{
+         {1, 10},
+         {2, 20}
+   });
+
+   do_test_success(
+      input,
+      std::unordered_multimap<int, int, custom_hash, custom_equal>{
+         {1, 10},
+         {2, 20}
+   });
+}
+
 
 template <class T>
 void do_test_error(
@@ -401,6 +513,9 @@ int main()
    test_vector();
    test_duplicate_keys();
    test_attribute();
+   test_custom_allocator();
+   test_custom_compare();
+   test_custom_hash();
 
    test_maps_error<std::map>();
    test_maps_error<std::unordered_map>();
