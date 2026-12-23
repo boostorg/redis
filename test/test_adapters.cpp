@@ -134,11 +134,11 @@ constexpr std::size_t total_partitions(std::size_t msg_size)
 //   "%2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"
 //
 // namely 23 chars which is still too large. Measuring locally showed that at
-// 18 chars the runtime is still reasonable which still allows testing a
+// 17 chars the runtime is still reasonable which still allows testing a
 // framented map key in the first element.
 constexpr std::size_t default_n_partitions(std::size_t msg_size)
 {
-   constexpr std::size_t max = 18ULL;
+   constexpr std::size_t max = 17ULL;
    if (msg_size > max)
       msg_size = max;
 
@@ -160,176 +160,399 @@ check_all_partitions(
       error_code ec;
       auto const resp = write_to_resp<Value>(parts, ec);
       if (!BOOST_TEST_EQ(ec, expected_ec)) {
-         std::cout << "Failed for input: " << parts << std::endl;
+         std::cout
+            << "Failed for input: " << parts
+            << " (" << v << ")" << std::endl;
          return;
       }
 
       if (!BOOST_TEST_EQ(resp, expected_value)) {
-         std::cout << "Failed for input: " << parts << std::endl;
+         std::cout
+            << "Failed for input: " << parts
+            << " (" << v << ")" << std::endl;
          return;
       }
    }
 }
 
-void test_adapter_simple_string()
+// Test type::number can be received in the following data types
+//
+//   - int
+//   - unsigned
+//   - std::option<int>
+//
+void test_adapter_number()
 {
-   using Value = std::string;
-   auto const msg = "+ab\r\n"sv;
-   response<Value> value = "ab";
-   check_all_partitions(msg, value);
-}
-
-void test_adapter_unordered_map_string_string()
-{
-   using Value = std::unordered_map<std::string, std::string>;
-   auto const msg = "%2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv;
-   response<Value> value = Value {{"ab", "cd"}, {"ef", "gh"}};
-   check_all_partitions(msg, value);
-}
-
-// The adapter should be able to deal with duplicate values.
-void test_adapter_multimap_string_string()
-{
-   using Value = std::multimap<std::string, std::string>;
-   auto const msg = "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv;
-   response<Value> value = Value {{"ab", "ef"}, {"ab", "cd"}};
-   check_all_partitions(msg, value);
-}
-
-// The adapter should be able to deal with duplicate values.
-void test_adapter_unordered_multimap_string_string()
-{
-   using Value = std::unordered_multimap<std::string, std::string>;
-   auto const msg = "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv;
-   response<Value> value = Value {{"ab", "cd"}, {"ab", "ef"}};
-   check_all_partitions(msg, value);
-}
-
-// The map adapter overwrites existing keys.
-void test_adapter_map_string_string()
-{
-   using Value = std::map<std::string, std::string>;
-   auto const msg = "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv;
-   response<Value> value = Value {{"ab", "ef"}};
-   check_all_partitions(msg, value);
-}
-
-// The adapter can deal with numbers
-void test_adapter_map_int_int()
-{
-   using Value = std::map<int, int>;
+   {
+      using Value = int;
+      auto const msg = ":12345\r\n"sv;
+      response<Value> resp = Value {12345};
+      check_all_partitions(msg, resp);
+   }
 
    {
-      // int from resp3 number.
-      auto const msg = "%1\r\n:123\r\n:456\r\n"sv;
-      response<Value> value = Value {{123, 456}};
+      using Value = int;
+      auto const msg = ":-12345\r\n"sv;
+      response<Value> resp = Value {-12345};
+      check_all_partitions(msg, resp);
+   }
+
+   {
+      using Value = unsigned;
+      auto const msg = ":-12345\r\n"sv;
+      check_all_partitions(msg, response<Value>{}, error::not_a_number);
+   }
+
+   {
+      using Value = std::optional<int>;
+      auto const msg = ":12345\r\n"sv;
+      response<Value> resp = Value {12345};
+      check_all_partitions(msg, resp);
+   }
+}
+
+// Test type::big_number can be received in the following data types
+//
+//   - std::string
+//   - std::option<std::string>
+//
+void test_adapter_big_number()
+{
+   {
+      using Value = std::string;
+      auto const msg = "(-123456789123456789123456789\r\n"sv;
+      response<Value> resp = Value {"-123456789123456789123456789"};
+      check_all_partitions(msg, resp);
+   }
+}
+
+// Test type::boolean can be received in the following data types
+//
+//   - std::bool
+//   - std::option<bool>
+//
+void test_adapter_boolean()
+{
+   {
+      using Value = bool;
+      auto const msg = "#f\r\n"sv;
+      response<Value> value = false;
+      check_all_partitions(msg, value);
+   }
+
+   {
+      using Value = bool;
+      auto const msg = "#t\r\n"sv;
+      response<Value> value = true;
+      check_all_partitions(msg, value);
+   }
+
+   {
+      using Value = std::optional<bool>;
+      auto const msg = "#f\r\n"sv;
+      response<Value> value = false;
+      check_all_partitions(msg, value);
+   }
+
+   {
+      using Value = std::optional<bool>;
+      auto const msg = "#t\r\n"sv;
+      response<Value> value = true;
       check_all_partitions(msg, value);
    }
 }
 
-void test_adapter_map_int_opt_int()
+// Test type::simple_string can be received in the following data types
+//
+//   - std::string
+//   - std::option<std::string>
+//
+void test_adapter_simple_string()
 {
-   using Value = std::map<int, std::optional<int>>;
+   {
+      using Value = std::string;
+      auto const msg = "+abc\r\n"sv;
+      response<Value> value = "abc";
+      check_all_partitions(msg, value);
+   }
 
    {
+      using Value = std::optional<std::string>;
+      auto const msg = "+abc\r\n"sv;
+      response<Value> value = "abc";
+      check_all_partitions(msg, value);
+   }
+}
+
+// Test type::blob_string can be received in the following data types
+//
+//   - std::string
+//
+void test_adapter_blob_string()
+{
+   using Value = std::string;
+
+   {
+      auto const msg = "$3\r\nabc\r\n"sv;
+      response<Value> value = "abc";
+      check_all_partitions(msg, value);
+   }
+
+   {
+      auto const msg = "$a\r\nabc\r\n"sv;
+      check_all_partitions(msg, response<Value>{}, error::not_a_number);
+   }
+}
+
+void test_adapter_blob_error()
+{
+   {
+      using Value = int;
+      auto const msg = "!12\r\nSome message\r\n"sv;
+      response<Value> resp = adapter::error{type::blob_error, "Some message"};
+      check_all_partitions(msg, resp);
+   }
+}
+
+// Test if type::set can be received in the following data types
+//
+//   - std::vector<int>
+//
+void test_adapter_set()
+{
+   {
+      using Value = std::vector<int>;
+      auto const msg = "~2\r\n:123\r\n:456\r\n"sv;
+      response<Value> value = Value {{123, 456}};
+      check_all_partitions(msg, value);
+   }
+
+   // TODO
+   //{
+   //   using Value = std::set<int>;
+   //   auto const msg = "~1\r\n:123\r\n:456\r\n"sv;
+   //   response<Value> value = Value {{123, 456}};
+   //   check_all_partitions(msg, value);
+   //}
+}
+
+// Test if type::map can be received in the following data types
+//
+//   - std::map<int, int>
+//   - std::map<int, std::optional<int>>
+//   - std::map<int, std::string>
+//   - std::map<std::string, int>
+//   - std::map<std::string, std::string>
+//   - std::multimap<std::string, std::string>
+//   - std::unordered_map<std::string, std::string>
+//   - std::unordered_multimap<std::string, std::string>
+//   - std::vector<std::pair<std::string, std::string>>
+//   - std::vector<std::string>
+//
+void test_adapter_map()
+{
+   {
+      // int from resp3 type::number.
+      using Value = std::map<int, int>;
+      auto const msg = "%1\r\n:123\r\n:456\r\n"sv;
+      response<Value> value = Value {{123, 456}};
+      check_all_partitions(msg, value);
+   }
+
+   {
+      // int from a type::simple_string.
+      using Value = std::map<int, int>;
+      auto const msg = "%1\r\n+123\r\n+456\r\n"sv;
+      response<Value> resp = Value {{123, 456}};
+      check_all_partitions(msg, resp);
+   }
+
+   {
+      using Value = std::vector<std::string>;
+      auto const msg = "%1\r\n+123\r\n+456\r\n"sv;
+      response<Value> resp = Value {"123", "456"};
+      check_all_partitions(msg, resp);
+   }
+
+   {
+      using Value = std::vector<std::pair<std::string, std::string>>;
+      auto const msg = "%1\r\n+123\r\n+456\r\n"sv;
+      response<Value> resp = Value {{"123", "456"}};
+      check_all_partitions(msg, resp);
+   }
+
+   {
+      using Value = std::map<int, std::optional<int>>;
       auto const msg = "%1\r\n:123\r\n:456\r\n"sv;
       response<Value> value = Value {{123, {456}}};
       check_all_partitions(msg, value);
    }
 
    {
+      using Value = std::map<int, std::optional<int>>;
       auto const msg = "%1\r\n:123\r\n_\r\n"sv;
       response<Value> value = Value {{123, std::nullopt}};
       check_all_partitions(msg, value);
    }
+
+   {
+      using Value = std::map<int, std::string>;
+      auto const msg = "%1\r\n:123\r\n+abc\r\n"sv;
+      response<Value> value = Value {{123, "abc"}};
+      check_all_partitions(msg, value);
+   }
+
+   {
+      using Value = std::map<std::string, int>;
+      auto const msg = "%1\r\n+abc\r\n:123\r\n"sv;
+      response<Value> value = Value {{"abc", 123}};
+      check_all_partitions(msg, value);
+   }
+
+   {  // Test if it overwrites an existing key.
+      using Value = std::map<std::string, std::string>;
+      auto const msg = "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv;
+      response<Value> value = Value {{"ab", "ef"}};
+      check_all_partitions(msg, value);
+   }
+
+   {  // The adapter should be able to deal with duplicate values.
+      using Value = std::multimap<std::string, std::string>;
+      auto const msg = "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv;
+      response<Value> value = Value {{"ab", "cd"}, {"ab", "ef"}};
+      check_all_partitions(msg, value);
+   }
+
+   {
+      using Value = std::unordered_map<std::string, std::string>;
+      auto const msg = "%2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv;
+      response<Value> value = Value {{"ab", "cd"}, {"ef", "gh"}};
+      check_all_partitions(msg, value);
+   }
+
+   {  // The adapter should be able to deal with duplicate values.
+      using Value = std::unordered_multimap<std::string, std::string>;
+      auto const msg = "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv;
+      response<Value> value = Value {{"ab", "cd"}, {"ab", "ef"}};
+      check_all_partitions(msg, value);
+   }
 }
 
-// The adapter can deal with numbers
-void test_adapter_map_int_string()
+// Test if type::attribut can be received in the following data types
+//
+//   - std::vector<std::pair<std::string, std::string>>
+//
+void test_adapter_attribute()
 {
-   using Value = std::map<int, std::string>;
-   auto const msg = "%1\r\n:123\r\n+abc\r\n"sv;
-   response<Value> value = Value {{123, "abc"}};
-   check_all_partitions(msg, value);
+   {
+      using Value = std::vector<std::pair<std::string, std::string>>;
+      auto const msg = "|1\r\n+abc\r\n+abc\r\n"sv;
+      response<Value> const value = Value {{{"abc"}, {"abc"}}};
+      check_all_partitions(msg, value);
+   }
 }
 
-void test_adapter_map_string_int()
+// Test if type::array can be received in the following data types
+//
+//   - std::vector<int>
+//   - std::vector<std::string>
+//
+void test_adapter_array()
 {
-   using Value = std::map<std::string, int>;
-   auto const msg = "%1\r\n+abc\r\n:123\r\n"sv;
-   response<Value> value = Value {{"abc", 123}};
-   check_all_partitions(msg, value);
+   {
+      using Value = std::vector<int>;
+      auto const msg = "*2\r\n:123\r\n:456\r\n"sv;
+      response<Value> const value = Value {123, 456};
+      check_all_partitions(msg, value);
+   }
+
+   {
+      using Value = std::vector<std::string>;
+      auto const msg = "*3\r\n$3\r\n123\r\n+456\r\n:12\r\n"sv;
+      response<Value> const value = Value {"123", "456", "12"};
+      check_all_partitions(msg, value);
+   }
+
+   {
+      using Value = std::vector<std::string>;
+      auto const msg = "*2\r\n$3\r\nabc\r\n$3\r\nabc\r\n"sv;
+      response<Value> const value = Value {{"abc"}, {"abc"}};
+      check_all_partitions(msg, value);
+   }
 }
 
-void test_adapter_vector_string()
+// Test if type::push can be received in the following data types
+//
+//   - std::vector<std::string>
+//
+void test_adapter_push()
 {
-   using Value = std::vector<std::string>;
-
-   auto const msg1 = "*2\r\n+abc\r\n+abc\r\n"sv;
-   auto const msg2 = "*2\r\n$3\r\nabc\r\n$3\r\nabc\r\n"sv;
-   auto const msg3 = "%1\r\n+abc\r\n+abc\r\n"sv;
-   auto const msg4 = "~2\r\n+abc\r\n+abc\r\n"sv;
-   auto const msg5 = ">2\r\n+abc\r\n+abc\r\n"sv;
-
-   response<Value> const value = Value {{"abc"}, {"abc"}};
-
-   check_all_partitions(msg1, value);
-   check_all_partitions(msg2, value);
-   check_all_partitions(msg3, value);
-   check_all_partitions(msg4, value);
-   check_all_partitions(msg5, value);
+   {
+      using Value = std::vector<std::string>;
+      auto const msg4 = ">2\r\n+123\r\n+456\r\n"sv;
+      response<Value> const value = Value {"123", "456"};
+      check_all_partitions(msg4, value);
+   }
 }
 
-void test_adapter_vector_pair_string()
+void test_adapter_null()
 {
-   using Value = std::vector<std::pair<std::string, std::string>>;
+   auto const msg = "_\r\n"sv;
 
-   auto const msg1 = "%1\r\n+abc\r\n+abc\r\n"sv;
-   auto const msg2 = "|1\r\n+abc\r\n+abc\r\n"sv;
+   {
+      using Value = std::optional<std::string>;
+      response<Value> resp = Value {std::nullopt};
+      check_all_partitions(msg, resp);
+   }
 
-   response<Value> const value = Value {{{"abc"}, {"abc"}}};
+   {
+      using Value = std::string;
+      response<Value> resp = adapter::error{type::null, {}};
+      check_all_partitions(msg, resp);
+   }
 
-   check_all_partitions(msg1, value);
-   check_all_partitions(msg2, value);
+   {
+      using Value = std::optional<int>;
+      response<Value> value = std::nullopt;
+      check_all_partitions(msg, value);
+   }
 }
 
-void test_adapter_vector_int()
+void test_adapter_simple_error()
 {
-   using Value = std::vector<int>;
+   {
+      using Value = int;
+      auto const msg = "-Some message\r\n"sv;
+      response<Value> resp = adapter::error{type::simple_error, "Some message"};
+      check_all_partitions(msg, resp);
+   }
 
-   auto const msg1 = "*2\r\n:123\r\n:456\r\n"sv;
-   auto const msg2 = "%1\r\n:123\r\n:456\r\n"sv;
-   auto const msg3 = "~2\r\n:123\r\n:456\r\n"sv;
-   auto const msg4 = ">2\r\n:123\r\n:456\r\n"sv;
-
-   response<Value> const value = Value {123, 456};
-
-   check_all_partitions(msg1, value);
-   check_all_partitions(msg2, value);
-   check_all_partitions(msg3, value);
-   check_all_partitions(msg4, value);
+   {
+      using Value = std::optional<int>;
+      auto const msg = "-Some message\r\n"sv;
+      response<Value> resp = adapter::error{type::simple_error, "Some message"};
+      check_all_partitions(msg, resp);
+   }
 }
 
 }  // namespace
 
 int main()
 {
-   // Simple adapters
+   test_adapter_big_number();
+   test_adapter_blob_error();
+   test_adapter_blob_string();
+   test_adapter_boolean();
+   test_adapter_null();
+   test_adapter_number();
+   test_adapter_simple_error();
    test_adapter_simple_string();
 
-   // Aggregate adapters
-   test_adapter_map_int_int();
-   test_adapter_map_int_opt_int();
-   test_adapter_map_int_string();
-   test_adapter_map_string_int();
-   test_adapter_map_string_string();
-   test_adapter_multimap_string_string();
-   test_adapter_unordered_map_string_string();
-   test_adapter_unordered_multimap_string_string();
-
-   test_adapter_vector_int();
-   test_adapter_vector_pair_string();
-   test_adapter_vector_string();
+   test_adapter_array();
+   test_adapter_attribute();
+   test_adapter_map();
+   test_adapter_push();
+   test_adapter_set();
 
    return boost::report_errors();
 }
