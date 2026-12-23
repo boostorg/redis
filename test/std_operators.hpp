@@ -18,6 +18,8 @@
 #include <optional>
 #include <unordered_map>
 
+#include "sansio_utils.hpp"
+
 namespace boost::redis
 {
 
