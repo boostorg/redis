@@ -33,7 +33,14 @@ using boost::redis::resp3::parse;
 using boost::redis::resp3::parser;
 using boost::system::error_code;
 
-// resp3 types:
+// Maps and attributes can be received in the following data types:
+// (K and V are scalars: ints, double, bool, optional<T>...)
+//   - std::map<K, V>
+//   - std::multimap<K, V>
+//   - std::unordered_map<K, V>
+//   - std::unordered_multimap<K, V>
+//   - std::vector<std::pair<K, V>>
+//   - std::vector<V>
 
 namespace {
 
@@ -66,19 +73,9 @@ void do_test_success(
       std::cerr << "  Called from " << loc << std::endl;
 }
 
-// Maps and attributes can be received in the following data types:
-// (K and V are scalars: ints, double, bool, optional<T>...)
-//   - std::map<K, V>
-//   - std::multimap<K, V>
-//   - std::unordered_map<K, V>
-//   - std::unordered_multimap<K, V>
-//   - std::vector<std::pair<K, V>>
-//   - std::vector<V>
-void test_success()
+void test_map()
 {
    // clang-format off
-   
-   // map<K, V>
    do_test_success(
       "%1\r\n:123\r\n:456\r\n"sv,
       std::map<int, int>{{123, 456}}
@@ -125,6 +122,45 @@ void test_success()
    do_test_success(
       "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
       std::map<std::string, std::string>{{"ab", "ef"}}
+   );
+   // clang-format on
+}
+
+void test_unordered_map()
+{
+   // clang-format off
+   // Scalars
+   do_test_success(
+      "%1\r\n:123\r\n:456\r\n"sv,
+      std::unordered_map<int, int>{{123, 456}}
+   );
+   
+   do_test_success(
+      "%1\r\n+abc\r\n:123\r\n"sv,
+      std::unordered_map<std::string, std::string>{{"abc", "123"}}
+   );
+
+   // Optionals
+   do_test_success(
+      "%1\r\n:123\r\n:456\r\n"sv,
+      std::unordered_map<int, std::optional<int>>{{123, {456}}}
+   );
+
+   do_test_success(
+      "%1\r\n:123\r\n_\r\n"sv,
+      std::unordered_map<int, std::optional<int>>{{123, std::nullopt}}
+   );
+
+   // Empty values
+   do_test_success(
+      "%0\r\n"sv,
+      std::unordered_map<std::string, std::string>{}
+   );
+
+   // Duplicate key
+   do_test_success(
+      "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
+      std::unordered_map<std::string, std::string>{{"ab", "ef"}}
    );
 
    // clang-format on
@@ -245,7 +281,8 @@ void test_todo()
 
 int main()
 {
-   test_success();
+   test_map();
+   test_unordered_map();
    test_vector();
    test_todo();
 
