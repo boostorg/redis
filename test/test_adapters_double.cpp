@@ -81,13 +81,6 @@ void do_test_error(
       std::cerr << "  Called from " << loc << std::endl;
 }
 
-// The original value is a number, but it's out of range
-void test_out_of_range()
-{
-   // TODO: is this OK?
-   do_test_error(",1.2e999\r\n"sv, error::not_a_double);
-}
-
 // Unrelated RESP3 types cause errors
 void test_unrelated_resp3_types()
 {
@@ -107,6 +100,7 @@ void test_unrelated_resp3_types()
 // The parser can't fully validate the number, so these tests add value.
 void test_bad_double()
 {
+   do_test_error(",1.2e999\r\n"sv, error::not_a_double);
    do_test_error(",\r\n"sv, error::empty_field);
    do_test_error(",0xabdc\r\n"sv, error::not_a_double);
    do_test_error(",gibberish\r\n"sv, error::not_a_double);
@@ -122,7 +116,6 @@ int main()
    test_success();
    test_other_resp3_types();
 
-   test_out_of_range();
    test_unrelated_resp3_types();
    test_bad_double();
 
