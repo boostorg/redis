@@ -5,12 +5,8 @@
  */
 
 #include <boost/redis/adapter/adapt.hpp>
-#include <boost/redis/adapter/any_adapter.hpp>
 #include <boost/redis/error.hpp>
-#include <boost/redis/request.hpp>
-#include <boost/redis/resp3/node.hpp>
 #include <boost/redis/resp3/parser.hpp>
-#include <boost/redis/resp3/type.hpp>
 #include <boost/redis/response.hpp>
 
 #include <boost/assert/source_location.hpp>
@@ -25,20 +21,11 @@
 #include <string_view>
 #include <system_error>
 
-namespace resp3 = boost::redis::resp3;
 using namespace boost::redis;
 using namespace std::literals;
-
-using boost::redis::error;
-using boost::redis::generic_response;
 using boost::redis::resp3::parse;
 using boost::redis::resp3::parser;
 using boost::system::error_code;
-using resp3::node;
-using resp3::node_view;
-using resp3::to_string;
-using resp3::tree;
-using resp3::type;
 
 namespace {
 
