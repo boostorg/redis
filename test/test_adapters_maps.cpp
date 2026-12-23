@@ -17,7 +17,6 @@
 
 #include <cmath>
 #include <iostream>
-#include <limits>
 #include <map>
 #include <optional>
 #include <string>
@@ -340,66 +339,55 @@ void test_attribute()
 
 // Custom allocator/comparison functions/hash
 
-// void do_test_error(
-//    std::string_view input,
-//    error_code expected,
-//    boost::source_location loc = BOOST_CURRENT_LOCATION)
-// {
-//    response<double> value;
-//    if (!BOOST_TEST_EQ(do_parse(input, value), expected))
-//       std::cerr << "  Called from " << loc << std::endl;
-// }
+template <class T>
+void do_test_error(
+   std::string_view input,
+   error_code expected,
+   boost::source_location loc = BOOST_CURRENT_LOCATION)
+{
+   response<T> value;
+   if (!BOOST_TEST_EQ(do_parse(input, value), expected))
+      std::cerr << "  Called from " << loc << std::endl;
+}
 
-// Error tests:
-//   key parsing fails (e.g. unrelated type)
-//   value parsing fails (e.g. unrelated type)
-//   unrelated type:
-//    array, even with an even number of elements
-//    push, even with an even number of elements
-//    set, even with an even number of elements
-//    simple_string,
-//    number,
-//    doublean,
-//    boolean,
-//    big_number,
-//    verbatim_string,
-//    blob_string,
-//    streamed_string,
-//    streamed_string_part,
+template <template <class...> class Map>
+void test_maps_error()
+{
+   // Key parsing fails
+   do_test_error<Map<int, int>>("%1\r\n+abc\r\n:1\r\n"sv, error::not_a_number);
+   do_test_error<Map<int, int>>("%1\r\n#t\r\n:1\r\n"sv, error::not_a_number);
+   do_test_error<Map<int, int>>("%1\r\n_\r\n:1\r\n"sv, error::resp3_null);
+   // TODO: I'm not convinced that this is the right error code
+   do_test_error<Map<int, int>>("%1\r\n*1\r\n:1\r\n:2\r\n"sv, error::expects_resp3_map);
 
-// // Unrelated RESP3 types cause errors
-// void test_unrelated_resp3_types()
-// {
-//    // array
-//    do_test_error("*1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
+   // Value parsing fails
+   do_test_error<Map<int, int>>("%1\r\n:1\r\n+abc\r\n"sv, error::not_a_number);
+   do_test_error<Map<int, int>>("%1\r\n:1\r\n#t\r\n"sv, error::not_a_number);
+   do_test_error<Map<int, int>>("%1\r\n:1\r\n_\r\n"sv, error::resp3_null);
+   // TODO: I'm not convinced that this is the right error code
+   do_test_error<Map<int, int>>("%1\r\n:1\r\n*1\r\n:2\r\n"sv, error::expects_resp3_map);
 
-//    // push
-//    do_test_error(">1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
+   // Unrelated RESP3 types. Use strings as keys and values because they accept all types
+   using string_map = Map<std::string, std::string>;
 
-//    // set
-//    do_test_error("~1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
+   // aggregates, even with an even number of elements
+   do_test_error<string_map>("*2\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_map);  // array
+   do_test_error<string_map>(">2\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_map);  // push
+   do_test_error<string_map>("~2\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_map);  // set
 
-//    // map
-//    do_test_error("%1\r\n,4.2\r\n,4.3\r\n"sv, error::expects_resp3_simple_type);
-
-//    // attribute
-//    do_test_error("|1\r\n,4.2\r\n,4.3\r\n"sv, error::expects_resp3_simple_type);
-
-//    // number
-//    // TODO: this should likely fail. We should look at the type in the node.
-//    // do_test_error(":42\r\n"sv, error::not_a_double);
-
-//    // big number
-//    // TODO: this should likely fail. We should look at the type in the node.
-//    // do_test_error("(1234\r\n"sv, error::not_a_double);
-
-//    // boolean
-//    do_test_error("#t\r\n"sv, error::not_a_double);
-//    do_test_error("#f\r\n"sv, error::not_a_double);
-
-//    // verbatim string
-//    do_test_error("=7\r\ntxt:4.2\r\n"sv, error::not_a_double);
-// }
+   // simple types
+   do_test_error<string_map>("+ab\r\n"sv, error::expects_resp3_map);            // simple_string
+   do_test_error<string_map>(":42\r\n"sv, error::expects_resp3_map);            // number
+   do_test_error<string_map>(",4.2\r\n"sv, error::expects_resp3_map);           // doublean
+   do_test_error<string_map>("#t\r\n"sv, error::expects_resp3_map);             // boolean
+   do_test_error<string_map>("(1234\r\n"sv, error::expects_resp3_map);          // big_number
+   do_test_error<string_map>("=7\r\ntxt:abc\r\n"sv, error::expects_resp3_map);  // verbatim_string
+   do_test_error<string_map>("$2\r\nab\r\n"sv, error::expects_resp3_map);       // blob_string
+   // TODO: streamed strings are accepted as if they were a map:
+   // the streamed_string node has depth 1 and is not an aggregate
+   // do_test_error<string_map>("$?\r\n;2\r\nab\r\n;2\r\ncd\r\n;0\r\n"sv, error::expects_resp3_map);  // streamed_string
+   do_test_error<string_map>(";2\r\nab\r\n"sv, error::expects_resp3_map);  // streamed_string_part
+}
 
 }  // namespace
 
@@ -413,6 +401,12 @@ int main()
    test_vector();
    test_duplicate_keys();
    test_attribute();
+
+   test_maps_error<std::map>();
+   test_maps_error<std::unordered_map>();
+   test_maps_error<std::multimap>();
+   test_maps_error<std::unordered_multimap>();
+   test_maps_error<vector_of_pairs>();
 
    return boost::report_errors();
 }
