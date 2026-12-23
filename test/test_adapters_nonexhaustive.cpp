@@ -73,14 +73,14 @@ void do_test_integrals_success(
    response<T> value;
    bool ok = true;
    ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= BOOST_TEST_EQ(value, response<T>(expected));
+   ok &= BOOST_TEST_EQ(value, response<T>{expected});
    if (!ok)
       std::cerr << "  Called from " << loc << std::endl;
 }
 
-void test_integrals()
+void test_integrals_success()
 {
-   // Fixed-width types: positive, negative, zero, min and max
+   // Fixed-width types
    // int8_t
    do_test_integrals_success(":42\r\n"sv, std::int8_t(42));
    do_test_integrals_success(":-42\r\n"sv, std::int8_t(-42));
@@ -182,12 +182,34 @@ void test_integrals()
    do_test_integrals_success(":0\r\n"sv, 0ull);
 }
 
+template <class T>
+void do_test_integrals_error(
+   std::string_view input,
+   error_code expected,
+   boost::source_location loc = BOOST_CURRENT_LOCATION)
+{
+   response<T> value;
+   bool ok = true;
+   ok &= BOOST_TEST_EQ(do_parse(input, value), expected);
+   ok &= BOOST_TEST_EQ(value, response<T>{});
+   if (!ok)
+      std::cerr << "  Called from " << loc << std::endl;
+}
+
+// The original value is a number, but it's out of range
+void test_integrals_out_of_range()
+{
+   do_test_integrals_error<std::int8_t>(":128\r\n"sv, error::not_a_number);
+   do_test_integrals_error<std::int8_t>(":-129\r\n"sv, error::not_a_number);
+}
+
 }  // namespace
 
 int main()
 {
    // Simple adapters
-   test_integrals();
+   test_integrals_success();
+   test_integrals_out_of_range();
 
    return boost::report_errors();
 }
