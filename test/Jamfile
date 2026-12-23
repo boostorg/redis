@@ -93,6 +93,7 @@ local tests =
     test_subscription_tracker
     test_push_parser
     test_config
+    test_error_enum
 ;
 
 # Build and run the tests
