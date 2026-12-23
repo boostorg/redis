@@ -13,12 +13,13 @@
 #include <boost/core/lightweight_test.hpp>
 
 #include <iostream>
+#include <ostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "print_node.hpp"
 #include "sansio_utils.hpp"
-#include "std_operators.hpp"
 
 using namespace boost::redis;
 
@@ -33,6 +34,22 @@ using resp3::parse;
 namespace resp3 = boost::redis::resp3;
 
 namespace {
+
+// TODO: this is duplicated
+void print_resp3_str(std::ostream& os, std::string_view str)
+{
+   os << '"';
+   for (auto const c: str) {
+      if (c == '\r') {
+         os << "\\r";
+      } else if (c == '\n') {
+         os << "\\n";
+      } else {
+         os << c;
+      }
+   }
+   os << '"';
+}
 
 // Adapter that just stores the nodes it receives.
 struct node_receiver {
@@ -96,7 +113,13 @@ void check_resp3_to_nodes(test_data_elem const& data)
       );
 
    if (!res1 || !res2) {
-      std::cout << "Failed on input: " << data.parts << std::endl;
+      std::cout << "Failed on input: \n";
+      for (auto part: data.parts)
+      {
+         std::cout << "  ";
+         print_resp3_str(std::cout, part);
+         std::cout << "\n";
+      }
    }
 }
 
