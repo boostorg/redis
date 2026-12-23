@@ -327,7 +327,6 @@ void test_bad_number()
 
 int main()
 {
-   // Simple adapters
    test_success();
    test_other_resp3_types();
 
