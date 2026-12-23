@@ -339,8 +339,6 @@ void test_attribute()
 }
 
 // Custom allocator/comparison functions/hash
-// Attribute type
-// Empty values
 
 // void do_test_error(
 //    std::string_view input,
@@ -355,7 +353,19 @@ void test_attribute()
 // Error tests:
 //   key parsing fails (e.g. unrelated type)
 //   value parsing fails (e.g. unrelated type)
-//   unrelated type: fill this
+//   unrelated type:
+//    array, even with an even number of elements
+//    push, even with an even number of elements
+//    set, even with an even number of elements
+//    simple_string,
+//    number,
+//    doublean,
+//    boolean,
+//    big_number,
+//    verbatim_string,
+//    blob_string,
+//    streamed_string,
+//    streamed_string_part,
 
 // // Unrelated RESP3 types cause errors
 // void test_unrelated_resp3_types()
