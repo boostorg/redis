@@ -29,7 +29,7 @@ void check_value(boost::redis::error ev)
 
    // The category is the one we expect
    auto const& cat = ec.category();
-   ok &= BOOST_TEST_CSTR_EQ(ec.category().name(), "boost.redis");
+   ok &= BOOST_TEST_CSTR_EQ(cat.name(), "boost.redis");
 
    // We produce a non-empty, non-default message for known error codes
    ok &= BOOST_TEST_NOT(ec.message().empty());
@@ -39,7 +39,7 @@ void check_value(boost::redis::error ev)
    using underlying_t = std::underlying_type<boost::redis::error>::type;
    ok &= BOOST_TEST(cat.equivalent(
       static_cast<underlying_t>(ev),
-      ec.category().default_error_condition(static_cast<underlying_t>(ev))));
+      cat.default_error_condition(static_cast<underlying_t>(ev))));
    ok &= BOOST_TEST(cat.equivalent(ec, static_cast<underlying_t>(ev)));
 
    // We can construct a std::error_code from the value
