@@ -57,9 +57,6 @@ void do_test_success(
       std::cerr << "  Called from " << loc << std::endl;
 }
 
-// Parses input, checking for success, and returns the resulting double.
-// Required for values that can't be checked using operator== (like NaN or -0.0)
-
 void test_success()
 {
    // Regular values
