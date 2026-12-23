@@ -286,6 +286,58 @@ void test_duplicate_keys()
    do_test_success(input, std::vector<std::string>{"ab", "cd", "ab", "ef"});
 }
 
+// The RESP3 attribute type accepts the same container types and is handled like a map
+void test_attribute()
+{
+   // map
+   do_test_success(
+      "|1\r\n+ab\r\n+cd\r\n"sv,
+      std::map<std::string, std::string>{
+         {"ab", "cd"}
+   });
+
+   // multimap
+   do_test_success(
+      "|2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
+      std::multimap<std::string, std::string>{
+         {"ab", "cd"},
+         {"ab", "ef"}
+   });
+
+   // vector of pairs
+   do_test_success(
+      "|2\r\n+ef\r\n+gh\r\n+ab\r\n+cd\r\n"sv,
+      vector_of_pairs<std::string, std::string>{
+         {"ef", "gh"},
+         {"ab", "cd"}
+   });
+
+   // vector
+   do_test_success("|1\r\n+ab\r\n+cd\r\n"sv, std::vector<std::string>{"ab", "cd"});
+
+   // int keys
+   do_test_success(
+      "|1\r\n:123\r\n+abc\r\n"sv,
+      std::map<int, std::string>{
+         {123, "abc"}
+   });
+
+   // optional
+   do_test_success(
+      "|2\r\n+ab\r\n:1\r\n+cd\r\n_\r\n"sv,
+      std::map<std::string, std::optional<int>>{
+         {"ab", 1           },
+         {"cd", std::nullopt}
+   });
+
+   // custom type
+   do_test_success(
+      "|1\r\n+magic\r\n+other\r\n"sv,
+      std::map<custom_value, custom_value>{
+         {custom_value{true}, custom_value{false}}
+   });
+}
+
 // Custom allocator/comparison functions/hash
 // Attribute type
 // Empty values
@@ -350,6 +402,7 @@ int main()
    test_maps<vector_of_pairs>();
    test_vector();
    test_duplicate_keys();
+   test_attribute();
 
    return boost::report_errors();
 }
