@@ -9,6 +9,7 @@
 
 #include <boost/redis/resp3/node.hpp>
 #include <boost/system/error_code.hpp>
+#include <boost/static_string/static_string.hpp>
 
 #include <array>
 #include <limits>
@@ -28,11 +29,14 @@ private:
    static constexpr std::int64_t int64_max_digits = (std::numeric_limits<std::int64_t>::digits10);
    static constexpr char const* bool_values[] = {"f", "t"};
 
+   using static_string_type = static_string<int64_max_digits + 1>;
+
    type type_ = type::invalid;
    std::size_t size_ = 0;
    std::size_t pos_ = 0;
    std::size_t last_cr_pos_ = 0;
    std::size_t last_lf_pos_ = 0;
+   static_string_type number_;
 
    auto header_done() const noexcept -> bool;
    auto on_sign(char c, system::error_code& ec) -> void;

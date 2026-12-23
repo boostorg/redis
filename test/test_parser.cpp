@@ -35,12 +35,16 @@ namespace {
 
 // Adapter that just stores the nodes it receives.
 struct node_receiver {
-   std::vector<node_view> nodes_;
+   std::vector<node> nodes_;
    void on_init() { }
    void on_done() { }
    void on_node(resp3::node_view const& nd, error_code&)
    {
-      nodes_.push_back(nd);
+      nodes_.push_back({});
+      nodes_.back().data_type = nd.data_type;
+      nodes_.back().aggregate_size = nd.aggregate_size;
+      nodes_.back().depth = nd.depth;
+      nodes_.back().value = nd.value;
    }
 };
 
@@ -51,7 +55,7 @@ struct test_data_elem {
    std::vector<std::string_view> parts;
 
    // The sequence of nodes that parse() is expected to push into the adapter.
-   std::vector<node_view> expected;
+   std::vector<node> expected;
 
    // Expected error if any.
    error_code ec;
@@ -170,8 +174,7 @@ std::vector<test_data_elem> const test_data
   }
 
 , { {{":1234"}, {"56789\r\n"}}
-  , { {type::number, parser::unknown_size, 0LL,  "1234"}
-    , {type::number,                 0ULL, 0LL, "56789"}}
+  , {{type::number, 0ULL, 0LL, "123456789"}}
   , {}
   }
 
@@ -384,10 +387,9 @@ std::vector<test_data_elem> const test_data
   }
 
 , { { {"%1\r\n", ":", "123\r\n:456\r\n"} }
-  , { {type::map,                        1, 0,       ""}
-    , {type::number,  parser::unknown_size, 1,       ""}
-    , {type::number,                        0, 1, "123"}
-    , {type::number,                        0, 1, "456"} }
+  , { {type::map,    1, 0,       ""}
+    , {type::number, 0, 1, "123"}
+    , {type::number, 0, 1, "456"} }
   , {}
   }
 

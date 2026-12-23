@@ -22,7 +22,6 @@
 #include <deque>
 #include <forward_list>
 #include <list>
-#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -56,84 +55,13 @@ template <class T, bool = is_integral_number<T>::value>
 struct converter;
 
 template <class T>
-void add_to_int(T& i, std::string_view const& value, system::error_code& ec)
-{
-   for (auto const c: value) {
-      // This switch is unnecessary for type::number as the parser already
-      // ensures they are digits, but we also allow type::simpel/blob_string to
-      // be converted into an into (we should reconsider this).
-      switch (c) {
-         case '0':
-         case '1':
-         case '2':
-         case '3':
-         case '4':
-         case '5':
-         case '6':
-         case '7':
-         case '8':
-         case '9':
-         {
-            // Should we check for overflow and whether the string contains
-            // only digits?
-            i = i * T(10) + T(c - '0');
-         } break;
-         default: {
-            ec = redis::error::not_a_number;
-            return;
-         }
-      }
-   }
-}
-
-template <class T>
 struct converter<T, true> {
    template <class String>
-   static void apply(T& i, resp3::basic_node<String> const& nd, system::error_code& ec)
+   static void apply(T& i, resp3::basic_node<String> const& node, system::error_code& ec)
    {
-      static constexpr auto reserved = (std::numeric_limits<T>::min)();
-
-      auto value = nd.value;
-
-      // The resp3 incremental parser delivers empty values for some partitions
-      // of string e.g. ":1234\r", "\n". We have to filter then here.
-      if (value.empty())
-         return;
-
-      if constexpr (std::is_signed<T>::value) {
-         if (value == "-") {
-            // Tick: If we receive a chunk of data such as
-            //
-            //    {":", "-", "12345\r\n"}
-            //
-            // we have no place other than the int itself to store the sign
-            // while we wait for the digits.
-            i = reserved;
-            return;
-         }
-
-         T sign = 1;
-         if (i == reserved) {
-            sign = -1;
-            i = 0;
-         } else if (nd.value.front() == '-') {
-            sign = -1;
-            value.remove_prefix(1);
-         } else if (i < 0) {
-            sign = -1;
-         }
-
-         i *= sign;
-         add_to_int(i, value, ec);
-         i *= sign;
-
-      } else {
-         if (value.front() == '-') {
-            ec = redis::error::not_a_number;
-            return;
-         }
-         add_to_int(i, value, ec);
-      }
+      auto const res = std::from_chars(node.value.data(), node.value.data() + node.value.size(), i);
+      if (res.ec != std::errc())
+         ec = redis::error::not_a_number;
    }
 };
 

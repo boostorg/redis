@@ -31,6 +31,15 @@ void simple_parser::clear()
 void simple_parser::on_digit(char c, system::error_code& ec)
 {
    switch (type_) {
+      case type::number:
+      {
+         if (number_.size() == static_string_type::static_capacity) {
+            ec = error::not_a_number;
+            return;
+         }
+
+         number_.push_back(c);
+      } break;
       case type::streamed_string_part:
       case type::blob_error:
       case type::verbatim_string:
@@ -62,6 +71,8 @@ void simple_parser::on_sign(char c, system::error_code& ec)
             ec = error::not_a_number;
             return;
          }
+
+         number_.push_back(c);
       } break;
       case type::big_number:
       case type::doublean:
@@ -172,7 +183,6 @@ void simple_parser::set_type(char c, system::error_code& ec)
    switch (c) {
       case ':':
          type_ = type::number;
-         size_ = unknown_size;
          break;
       case ',':
          type_ = type::doublean;
@@ -254,6 +264,7 @@ node_view simple_parser::handle_header(std::string_view data, system::error_code
 {
    std::size_t offset = 0;
    if (pos_ == 0u && !data.empty()) {
+      number_.clear();
       set_type(data.front(), ec);
       if (ec)
          return {};
@@ -321,7 +332,7 @@ node_view simple_parser::handle_header(std::string_view data, system::error_code
                return {};
             }
 
-            return on_simple_string(i, offset, data, ec);
+            return {type_, 0ULL, i, number_};
          }
          case type::boolean:
          {
@@ -347,7 +358,6 @@ node_view simple_parser::handle_header(std::string_view data, system::error_code
          case type::simple_string:
          case type::simple_error:
          case type::big_number:
-         case type::number:
          {
             auto view = data.substr(offset, i - offset);
             if (!view.empty() && view.back() == '\r')
