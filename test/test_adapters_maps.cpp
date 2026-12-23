@@ -18,8 +18,14 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <map>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 using namespace boost::redis;
 using namespace std::literals;
@@ -60,26 +66,130 @@ void do_test_success(
       std::cerr << "  Called from " << loc << std::endl;
 }
 
+// Maps and attributes can be received in the following data types:
+// (K and V are scalars: ints, double, bool, optional<T>...)
+//   - std::map<K, V>
+//   - std::multimap<K, V>
+//   - std::unordered_map<K, V>
+//   - std::unordered_multimap<K, V>
+//   - std::vector<std::pair<K, V>>
+//   - std::vector<V>
 void test_success()
 {
    // clang-format off
    
-   // Regular values
+   // map<K, V>
    do_test_success(
       "%1\r\n:123\r\n:456\r\n"sv,
       std::map<int, int>{{123, 456}}
    );
-   // TODO: extract all cases from test_adapters.cpp
+   
+   do_test_success(
+      "%1\r\n+123\r\n+456\r\n"sv,
+      std::map<int, int>{{123, 456}}
+   );  // int conversions work
+
+   do_test_success(
+      "%1\r\n:123\r\n+abc\r\n"sv,
+      std::map<int, std::string>{{123, "abc"}}
+   );
+
+   do_test_success(
+      "%1\r\n+abc\r\n:123\r\n"sv,
+      std::map<std::string, int>{{"abc", 123}}
+   );
+
+   do_test_success(
+      "%1\r\n:abc\r\n:def\r\n"sv,
+      std::map<std::string, std::string>{{"abc", "def"}}
+   );
+
+   // Optionals
    do_test_success(
       "%1\r\n:123\r\n:456\r\n"sv,
-      std::map<int, std::optional<int>>{{123, 456}}
+      std::map<int, std::optional<int>>{{123, {456}}}
    );
+
+   do_test_success(
+      "%1\r\n:123\r\n_\r\n"sv,
+      std::map<int, std::optional<int>>{{123, std::nullopt}}
+   );
+
+   // Empty values
+   do_test_success(
+      "%0\r\n"sv,
+      std::map<std::string, std::string>{}
+   );
+
+   // Duplicate key
+   do_test_success(
+      "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
+      std::map<std::string, std::string>{{"ab", "ef"}}
+   );
+
+   // clang-format on
+}
+
+void test_vector()
+{
+   // Regular value
+   do_test_success("%1\r\n+123\r\n+456\r\n"sv, std::vector<std::string>{"123", "456"});
+
+   // Other scalar types
+   do_test_success("%1\r\n+123\r\n+456\r\n"sv, std::vector<int>{123, 456});
+
+   // Optionals
+   do_test_success("%1\r\n+123\r\n_\r\n"sv, std::vector<std::optional<int>>{123, std::nullopt});
+
+   // Empty values
+   do_test_success("%0\r\n"sv, std::vector<std::string>{});
+
+   // Several key/value pairs
+   do_test_success(
+      "%2\r\n+123\r\n+456\r\n+abc\r\n+def\r\n"sv,
+      std::vector<std::string>{"123", "456", "abc", "def"});
+
+   // Duplicate keys
+   do_test_success(
+      "%2\r\n+123\r\n+456\r\n+123\r\n+def\r\n"sv,
+      std::vector<std::string>{"123", "456", "123", "def"});
+}
+
+void test_todo()
+{
+   // vector<pair<string, string>> works
+   do_test_success(
+      "%1\r\n+123\r\n+456\r\n"sv,
+      std::vector<std::pair<std::string, std::string>>{
+         {"123", "456"}
+   });
+
+   // Duplicate values
+   do_test_success(
+      "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
+      std::multimap<std::string, std::string>{
+         {"ab", "cd"},
+         {"ab", "ef"}
+   });
+
+   do_test_success(
+      "%2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv,
+      std::unordered_map<std::string, std::string>{
+         {"ab", "cd"},
+         {"ef", "gh"}
+   });
+
+   // Duplicate values
+   do_test_success(
+      "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
+      std::unordered_multimap<std::string, std::string>{
+         {"ab", "cd"},
+         {"ab", "ef"}
+   });
 
    // Custom allocator/comparison functions/hash
    // Attribute type
    // Empty values
-
-   // clang-format on
 }
 
 // void do_test_error(
@@ -136,6 +246,8 @@ void test_success()
 int main()
 {
    test_success();
+   test_vector();
+   test_todo();
 
    return boost::report_errors();
 }
