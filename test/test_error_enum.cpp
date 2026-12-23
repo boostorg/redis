@@ -10,10 +10,15 @@
 
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <type_traits>
 
+using namespace std::string_view_literals;
+
 namespace {
+
+constexpr auto unknown_msg = "Unknown Boost.Redis error."sv;
 
 void check_value(boost::redis::error ev)
 {
@@ -26,8 +31,9 @@ void check_value(boost::redis::error ev)
    auto const& cat = ec.category();
    ok &= BOOST_TEST_CSTR_EQ(ec.category().name(), "boost.redis");
 
-   // We produce a non-empty message for known error codes
+   // We produce a non-empty, non-default message for known error codes
    ok &= BOOST_TEST_NOT(ec.message().empty());
+   ok &= BOOST_TEST_NE(ec.message(), unknown_msg);
 
    // Category comparisons work as expected
    using underlying_t = std::underlying_type<boost::redis::error>::type;
@@ -82,11 +88,20 @@ void test_error_values()
    check_value(boost::redis::error::expects_resp3_array);
 }
 
+// An unknown code doesn't cause UB
+void test_unknown_error_value()
+{
+   auto known_ec = make_error_code(boost::redis::error::expects_resp3_array);
+   const boost::system::error_code ec{9876, known_ec.category()};
+   BOOST_TEST_EQ(ec.message(), unknown_msg);
+}
+
 }  // namespace
 
 int main()
 {
    test_error_values();
+   test_unknown_error_value();
 
    return boost::report_errors();
 }
