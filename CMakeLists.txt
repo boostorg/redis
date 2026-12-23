@@ -29,6 +29,7 @@ target_link_libraries(boost_redis
     Boost::assert
     Boost::core
     Boost::mp11
+    Boost::static_string
     Boost::system
     Boost::throw_exception
     Threads::Threads

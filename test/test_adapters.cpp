@@ -366,7 +366,7 @@ void test_adapter_map()
    {
       // int from a type::simple_string.
       using Value = std::map<int, int>;
-      auto const msg = "%1\r\n+123\r\n+456\r\n"sv;
+      auto const msg = "%1\r\n:123\r\n:456\r\n"sv;
       response<Value> resp = Value {{123, 456}};
       check_all_partitions(msg, resp);
    }
