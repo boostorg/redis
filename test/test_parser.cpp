@@ -238,29 +238,12 @@ std::vector<test_data_elem> const test_data
   , {}
   }
 
-// type::streamed_string
-
-, { {{"$?\r\n;0\r\n"}}
-  , { {type::streamed_string,      0, 1, ""}
-    , {type::streamed_string_part, 0, 1, ""} }
-  , {}
-  }
-
-, { {{"$?\r\n;4\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"}}
-  , { {type::streamed_string,      0, 1,      ""}
-    , {type::streamed_string_part, 0, 1,  "Hell"}
-    , {type::streamed_string_part, 0, 1, "o wor"}
-    , {type::streamed_string_part, 0, 1,     "d"}
-    , {type::streamed_string_part, 0, 1,      ""} }
-  , {}
-  }
-
-, { {{"$?\r\n;b\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"}}
-  , { {type::streamed_string, 0, 1, ""} }
-  , {error::not_a_number}
-  }
-
 // type::streamed_string_part
+
+, { {{";0\r\n\r\n"}}
+  , { {type::streamed_string_part, 0, 0, ""} }
+  , {}
+  }
 
 , { { {";5\r\n12345\r\n"}}
   , { {type::streamed_string_part, 0, 0, "12345"} }

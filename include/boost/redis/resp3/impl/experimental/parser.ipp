@@ -301,6 +301,7 @@ node_view simple_parser::handle_header(std::string_view data, system::error_code
             return {type_, size_, end, view};
          } break;
 
+         case type::doublean:
          case type::big_number:
          {
             if (last_cr_pos_ == 1u) {
@@ -311,7 +312,6 @@ node_view simple_parser::handle_header(std::string_view data, system::error_code
             return on_simple_string(i, offset, data, ec);
          } break;
 
-         case type::doublean:
          case type::simple_error:
          case type::simple_string:
          {
