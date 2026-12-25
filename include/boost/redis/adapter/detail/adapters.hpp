@@ -133,7 +133,8 @@ struct from_bulk_impl<std::optional<T>> {
       if (node.data_type == resp3::type::null) {
         op.reset();
       } else {
-         op.emplace(T{});
+         if (!op.has_value())
+            op.emplace(T{});
          converter<T>::apply(op.value(), node, ec);
       }
    }
@@ -650,14 +651,28 @@ public:
    {
       BOOST_ASSERT_MSG(!!result_, "Unexpected null pointer");
 
-      if (result_->has_error())
-         return;
+      if (!std::exchange(called_once_, true)) {
+         switch (nd.data_type) {
+            case resp3::type::null:
+            case resp3::type::blob_error:
+            case resp3::type::simple_error:
+            {
+               *result_ = error{
+                  nd.data_type,
+                  {std::cbegin(nd.value), std::cend(nd.value)}
+               };
+               return;
+            } break;
+            default:{}
+         }
+      }
 
-      if (!std::exchange(called_once_, true) && set_if_resp3_error(nd))
-         return;
-
-      BOOST_ASSERT(result_);
-      impl_.on_node(result_->value(), nd, ec);
+      if (result_->has_error()) {
+         result_->unsafe_error().diagnostic.append(nd.value);
+      } else {
+         BOOST_ASSERT(result_->has_value());
+         impl_.on_node(result_->value(), nd, ec);
+      }
    }
 };
 
@@ -670,21 +685,6 @@ private:
    response_type* result_;
    typename impl_map<T>::type impl_{};
    bool called_once_ = false;
-
-   template <class String>
-   bool set_if_resp3_error(resp3::basic_node<String> const& nd) noexcept
-   {
-      switch (nd.data_type) {
-         case resp3::type::blob_error:
-         case resp3::type::simple_error:
-            *result_ = error{
-               nd.data_type,
-               {std::cbegin(nd.value), std::cend(nd.value)}
-            };
-            return true;
-         default: return false;
-      }
-   }
 
 public:
    explicit wrapper(response_type* o = nullptr)
@@ -699,21 +699,34 @@ public:
    {
       BOOST_ASSERT_MSG(!!result_, "Unexpected null pointer");
 
-      if (result_->has_error())
-         return;
-
-      if (set_if_resp3_error(nd))
-         return;
-
-      if (!std::exchange(called_once_, true) && nd.data_type == resp3::type::null)
-         return;
-
-      if (!result_->value().has_value()) {
-         result_->value() = T{};
-         impl_.on_value_available(result_->value().value());
+      if (!std::exchange(called_once_, true)) {
+         switch (nd.data_type) {
+            case resp3::type::null:
+               return;
+            case resp3::type::blob_error:
+            case resp3::type::simple_error:
+            {
+               *result_ = error{
+                  nd.data_type,
+                  {std::cbegin(nd.value), std::cend(nd.value)}
+               };
+               return;
+            } break;
+            default:{
+               if (!result_->value().has_value()) {
+                  result_->value() = T{};
+                  impl_.on_value_available(result_->value().value());
+               }
+            }
+         }
       }
 
-      impl_.on_node(result_->value().value(), nd, ec);
+      if (result_->has_error()) {
+         result_->unsafe_error().diagnostic.append(nd.value);
+      } else {
+         BOOST_ASSERT(result_->value().has_value());
+         impl_.on_node(result_->value().value(), nd, ec);
+      }
    }
 };
 
