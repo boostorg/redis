@@ -101,7 +101,7 @@ void test_different_adapters()
 // The usual conversions for the element types apply. Optionals work
 void test_conversions_optional()
 {
-   constexpr auto input = "*4\r\n$2\r\n10\r\n_\r\n$2\r\nab\r\n"sv;
+   constexpr auto input = "*3\r\n$2\r\n10\r\n_\r\n$2\r\nab\r\n"sv;
 
    response<response<int, std::optional<std::string>, std::optional<std::string>>> resp;
 
