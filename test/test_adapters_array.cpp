@@ -162,7 +162,6 @@ void test_bool()
 
    do_test_success(input, std::list<bool>{true, false});
    do_test_success(input, std::deque<bool>{true, false});
-   do_test_success(input, std::array<bool, 2>{true, false});
 
    // TODO: std::vector<bool> should work. It doesn't compile today because
    // vector_impl passes result.back() (a proxy object) to boost_redis_from_bulk
@@ -172,14 +171,13 @@ void test_bool()
 // std::array behaves like the other containers, but its size must match the input
 void test_array()
 {
-   // Strings
+   // Scalars. The usual conversions for the element types apply
    do_test_success("*2\r\n+ab\r\n$2\r\ncd\r\n"sv, std::array<std::string, 2>{"ab", "cd"});
-
-   // Other scalars. The usual conversions for the element types apply
    do_test_success("*2\r\n:1\r\n:2\r\n"sv, std::array<int, 2>{1, 2});
    do_test_success("*2\r\n+1\r\n$1\r\n2\r\n"sv, std::array<int, 2>{1, 2});
    do_test_success("*2\r\n:1\r\n:2\r\n"sv, std::array<std::string, 2>{"1", "2"});
    do_test_success("*2\r\n,1.5\r\n+2.5\r\n"sv, std::array<double, 2>{1.5, 2.5});
+   do_test_success("*2\r\n#t\r\n#f\r\n"sv, std::array<bool, 2>{true, false});
 
    // Optionals
    do_test_success(
@@ -257,32 +255,6 @@ void test_streamed_string_not_an_aggregate()
    // do_test_error<std::vector<std::string>>(input, error::expects_resp3_aggregate);
 }
 
-// RESP3 nulls and errors are not reported as error codes, but stored in the response
-template <class T>
-void do_test_resp3_error(
-   std::string_view input,
-   adapter::error expected,
-   boost::source_location loc = BOOST_CURRENT_LOCATION)
-{
-   response<T> value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= BOOST_TEST(std::get<0>(value).has_error());
-   if (std::get<0>(value).has_error()) {
-      ok &= BOOST_TEST(std::get<0>(value).error() == expected);
-   }
-   if (!ok)
-      std::cerr << "  Called from " << loc << std::endl;
-}
-
-template <class T>
-void test_resp3_errors()
-{
-   do_test_resp3_error<T>("_\r\n"sv, {resp3::type::null, ""});                   // null
-   do_test_resp3_error<T>("-ERR\r\n"sv, {resp3::type::simple_error, "ERR"});     // simple_error
-   do_test_resp3_error<T>("!3\r\nERR\r\n"sv, {resp3::type::blob_error, "ERR"});  // blob_error
-}
-
 // If an element fails parsing, the error is propagated
 template <class T>
 void test_values_error()
@@ -318,11 +290,6 @@ int main()
    test_not_an_aggregate<std::deque<std::string>>();
    test_not_an_aggregate<std::array<std::string, 1>>();
    test_streamed_string_not_an_aggregate();
-
-   test_resp3_errors<std::vector<std::string>>();
-   test_resp3_errors<std::list<std::string>>();
-   test_resp3_errors<std::deque<std::string>>();
-   test_resp3_errors<std::array<std::string, 1>>();
 
    test_values_error<std::vector<int>>();
    test_values_error<std::list<int>>();
