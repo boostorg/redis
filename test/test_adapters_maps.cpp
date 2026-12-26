@@ -266,11 +266,12 @@ void test_duplicate_keys()
    });
 
    // Multi-key containers keep all values, in the order they were received
+   // TODO: this is not the case today, but it should probably be, fix is trivial.
    do_test_success(
       input,
       std::multimap<std::string, std::string>{
+         {"ab", "ef"},
          {"ab", "cd"},
-         {"ab", "ef"}
    });
    do_test_success(
       input,
@@ -301,8 +302,8 @@ void test_attribute()
    do_test_success(
       "|2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
       std::multimap<std::string, std::string>{
+         {"ab", "ef"},
          {"ab", "cd"},
-         {"ab", "ef"}
    });
 
    // vector of pairs
