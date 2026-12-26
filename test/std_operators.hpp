@@ -9,6 +9,9 @@
 
 #include <boost/redis/response.hpp>
 
+#include <array>
+#include <deque>
+#include <list>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -58,6 +61,24 @@ std::ostream& operator<<(std::ostream& os, std::string_view const& elem);
 
 template <class T, class Allocator>
 std::ostream& operator<<(std::ostream& os, std::vector<T, Allocator> const& v)
+{
+   return boost::redis::print_container(os, v);
+}
+
+template <class T, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::list<T, Allocator> const& v)
+{
+   return boost::redis::print_container(os, v);
+}
+
+template <class T, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::deque<T, Allocator> const& v)
+{
+   return boost::redis::print_container(os, v);
+}
+
+template <class T, std::size_t N>
+std::ostream& operator<<(std::ostream& os, std::array<T, N> const& v)
 {
    return boost::redis::print_container(os, v);
 }
