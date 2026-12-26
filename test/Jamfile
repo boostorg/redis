@@ -103,6 +103,7 @@ local tests =
     test_adapters_sets
     test_adapters_tuple
     test_adapters_optional
+    test_adapters_custom
 ;
 
 # Build and run the tests
