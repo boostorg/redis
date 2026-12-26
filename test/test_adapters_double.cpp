@@ -174,6 +174,7 @@ void test_bad_double()
    do_test_error(",\0\r\n"sv, error::not_a_double);
    do_test_error(",++4.2\r\n"sv, error::not_a_double);
    do_test_error(",+-4.2\r\n"sv, error::not_a_double);
+   do_test_error("$0\r\n\r\n"sv, error::not_a_double);
 }
 
 }  // namespace

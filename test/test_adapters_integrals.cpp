@@ -321,6 +321,7 @@ void test_bad_number()
    do_test_error<int>(":\0\r\n"sv, error::not_a_number);
    do_test_error<int>(":++42\r\n"sv, error::not_a_number);
    do_test_error<int>(":+-42\r\n"sv, error::not_a_number);
+   do_test_error<int>("$0\r\n\r\n"sv, error::not_a_number);
 }
 
 }  // namespace
