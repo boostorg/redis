@@ -41,7 +41,7 @@ using boost::system::error_code;
 //   - std::unordered_map<K, V>
 //   - std::unordered_multimap<K, V>
 //   - std::vector<std::pair<K, V>>
-//   - std::vector<V>
+//   - std::vector<V> <= this one is tested in test_adapters_array.cpp
 
 namespace {
 
@@ -230,40 +230,6 @@ void test_maps()
    //       {1, custom_value{true}},
    //       {2, std::nullopt      }
    // });
-}
-
-void test_vector()
-{
-   // Regular value
-   do_test_success("%1\r\n+123\r\n+456\r\n"sv, std::vector<std::string>{"123", "456"});
-
-   // Other scalar types
-   do_test_success("%1\r\n+123\r\n+456\r\n"sv, std::vector<int>{123, 456});
-
-   // TODO: std::vector<bool> should work. It doesn't compile today because
-   // vector_impl passes result.back() (a proxy object) to boost_redis_from_bulk
-   // do_test_success("%1\r\n#t\r\n#f\r\n"sv, std::vector<bool>{true, false});
-
-   // Optionals
-   do_test_success("%1\r\n+123\r\n_\r\n"sv, std::vector<std::optional<int>>{123, std::nullopt});
-
-   // Empty values
-   do_test_success("%0\r\n"sv, std::vector<std::string>{});
-
-   // Several key/value pairs
-   do_test_success(
-      "%2\r\n+123\r\n+456\r\n+abc\r\n+def\r\n"sv,
-      std::vector<std::string>{"123", "456", "abc", "def"});
-
-   // Custom value
-   do_test_success(
-      "%1\r\n+magic\r\n+other\r\n"sv,
-      std::vector<custom_value>{custom_value{true}, custom_value{false}});
-
-   // TODO: optional here should work
-   // do_test_success(
-   //    "%1\r\n+magic\r\n_\r\n"sv,
-   //    std::vector<std::optional<custom_value>>{custom_value{true}, std::nullopt});
 }
 
 // Duplicate keys: the behavior depends on the container
@@ -511,7 +477,6 @@ int main()
    test_maps<std::multimap>();
    test_maps<std::unordered_multimap>();
    test_maps<vector_of_pairs>();
-   test_vector();
    test_duplicate_keys();
    test_attribute();
    test_custom_allocator();
