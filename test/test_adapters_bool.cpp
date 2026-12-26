@@ -131,6 +131,12 @@ void test_bad_bool()
    // do_test_error("#true\r\n"sv, error::unexpected_bool_value);
    // do_test_error("#ff\r\n"sv, error::unexpected_bool_value);
    // do_test_error("#t\0\r\n"sv, error::unexpected_bool_value);
+
+   // TODO: regression test for a bug. Strings are accepted for compatibility (see above),
+   // but the parser doesn't validate their contents, so an empty bulk string
+   // reaches the bool converter, which dereferences node.value.data() without
+   // checking its size (out-of-bounds read). This should fail with empty_field.
+   // do_test_error("$0\r\n\r\n"sv, error::empty_field);
 }
 
 }  // namespace
