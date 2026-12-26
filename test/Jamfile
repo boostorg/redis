@@ -105,6 +105,7 @@ local tests =
     test_adapters_optional
     test_adapters_custom
     test_adapters_ignore
+    test_adapters_trees
 ;
 
 # Build and run the tests

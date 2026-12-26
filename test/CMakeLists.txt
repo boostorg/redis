@@ -75,6 +75,7 @@ boost_redis_make_test(test_adapters_tuple)
 boost_redis_make_test(test_adapters_optional)
 boost_redis_make_test(test_adapters_custom)
 boost_redis_make_test(test_adapters_ignore)
+boost_redis_make_test(test_adapters_trees)
 
 # Tests that require a real Redis server
 if (BOOST_REDIS_INTEGRATION_TESTS)
