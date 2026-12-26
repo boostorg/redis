@@ -71,6 +71,7 @@ boost_redis_make_test(test_adapters_maps)
 boost_redis_make_test(test_adapters_string)
 boost_redis_make_test(test_adapters_array)
 boost_redis_make_test(test_adapters_sets)
+boost_redis_make_test(test_adapters_tuple)
 
 # Tests that require a real Redis server
 if (BOOST_REDIS_INTEGRATION_TESTS)
