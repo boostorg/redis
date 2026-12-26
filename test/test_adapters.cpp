@@ -419,7 +419,7 @@ void test_adapter_map()
    {  // The adapter should be able to deal with duplicate values.
       using Value = std::multimap<std::string, std::string>;
       auto const msg = "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv;
-      response<Value> value = Value {{"ab", "cd"}, {"ab", "ef"}};
+      response<Value> value = Value {{"ab", "ef"}, {"ab", "cd"}};
       check_all_partitions(msg, value);
    }
 
