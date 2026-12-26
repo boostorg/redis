@@ -36,10 +36,11 @@ using boost::redis::adapter::result;
 
 // Tuples (as in response<response<T1, T2...>>) are used to handle transactions
 // (https://redis.io/docs/latest/develop/using-commands/transactions/).
-// When executing MULTI, cmd1, cmd2..., EXEC, the EXEC command returns
-// an array with the responses to cmd1, cmd2... Each element in the tuple
-// receives the response to one command, with its own adapter.
-// These tests only cover the response to EXEC.
+// MULTI's response may be:
+//   - An array, each element being one command's response.
+//     This array might contain error responses, if individual commands failed.
+//   - An error, if EXEC itself failed.
+//   - A NULL, if a WATCH'ed key was modified during the transaction.
 
 namespace {
 
