@@ -62,7 +62,6 @@ error_code do_parse(std::string_view from, T& into)
 // A transaction with several commands, each one using a different adapter
 void test_different_adapters()
 {
-   // SET, INCR, LRANGE, HGETALL, SMEMBERS, GET.
    // Elements after an aggregate must be assigned to the right adapter.
    constexpr auto input =
       "*6\r\n"
@@ -83,38 +82,39 @@ void test_different_adapters()
       resp;
 
    BOOST_TEST_EQ(do_parse(input, resp), error_code());
-   auto const& exec = std::get<0>(resp);
+   auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   BOOST_TEST_EQ(std::get<0>(*exec), result<std::string>("OK"));
-   BOOST_TEST_EQ(std::get<1>(*exec), result<int>(42));
-   BOOST_TEST_EQ(std::get<2>(*exec), result<std::vector<std::string>>({"a", "b"}));
+   auto const& [set, incr, lrange, hgetall, smembers, get] = *exec;
+   BOOST_TEST_EQ(set, result<std::string>("OK"));
+   BOOST_TEST_EQ(incr, result<int>(42));
+   BOOST_TEST_EQ(lrange, result<std::vector<std::string>>({"a", "b"}));
    BOOST_TEST_EQ(
-      std::get<3>(*exec),
+      hgetall,
       (result<std::map<std::string, int>>({
          {"k1", 1},
          {"k2", 2}
    })));
-   BOOST_TEST_EQ(std::get<4>(*exec), result<std::set<std::string>>({"x"}));
-   BOOST_TEST_EQ(std::get<5>(*exec), result<std::string>("hello"));
+   BOOST_TEST_EQ(smembers, result<std::set<std::string>>({"x"}));
+   BOOST_TEST_EQ(get, result<std::string>("hello"));
 }
 
 // The usual conversions for the element types apply. Optionals and ignore work
 void test_conversions_optional_ignore()
 {
-   // GET (int stored as a string), GET (missing key), GET (existing key), SET (ignored)
    constexpr auto input = "*4\r\n$2\r\n10\r\n_\r\n$2\r\nab\r\n+OK\r\n"sv;
 
    response<response<int, std::optional<std::string>, std::optional<std::string>, ignore_t>> resp;
 
    BOOST_TEST_EQ(do_parse(input, resp), error_code());
-   auto const& exec = std::get<0>(resp);
+   auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   BOOST_TEST_EQ(std::get<0>(*exec), result<int>(10));
-   BOOST_TEST_EQ(std::get<1>(*exec), result<std::optional<std::string>>(std::nullopt));
-   BOOST_TEST_EQ(std::get<2>(*exec), result<std::optional<std::string>>("ab"));
-   BOOST_TEST(std::get<3>(*exec).has_value());
+   auto const& [get_int, get_missing, get_existing, set] = *exec;
+   BOOST_TEST_EQ(get_int, result<int>(10));  // int stored as a string
+   BOOST_TEST_EQ(get_missing, result<std::optional<std::string>>(std::nullopt));
+   BOOST_TEST_EQ(get_existing, result<std::optional<std::string>>("ab"));
+   BOOST_TEST(set.has_value());
 }
 
 // ignore_t can also be used for aggregates
@@ -125,44 +125,45 @@ void test_ignore_aggregates()
    response<response<ignore_t, ignore_t, int>> resp;
 
    BOOST_TEST_EQ(do_parse(input, resp), error_code());
-   auto const& exec = std::get<0>(resp);
+   auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   BOOST_TEST(std::get<0>(*exec).has_value());
-   BOOST_TEST(std::get<1>(*exec).has_value());
-   BOOST_TEST_EQ(std::get<2>(*exec), result<int>(1));
+   auto const& [lrange, hgetall, incr] = *exec;
+   BOOST_TEST(lrange.has_value());
+   BOOST_TEST(hgetall.has_value());
+   BOOST_TEST_EQ(incr, result<int>(1));
 }
 
 // A transaction where several commands use the same adapter type: scalars
 void test_repeated_adapters_scalars()
 {
-   // INCR, INCR, INCR
    response<response<int, int, int>> resp;
 
    BOOST_TEST_EQ(do_parse("*3\r\n:1\r\n:2\r\n:3\r\n"sv, resp), error_code());
-   auto const& exec = std::get<0>(resp);
+   auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   BOOST_TEST_EQ(std::get<0>(*exec), result<int>(1));
-   BOOST_TEST_EQ(std::get<1>(*exec), result<int>(2));
-   BOOST_TEST_EQ(std::get<2>(*exec), result<int>(3));
+   auto const& [incr1, incr2, incr3] = *exec;
+   BOOST_TEST_EQ(incr1, result<int>(1));
+   BOOST_TEST_EQ(incr2, result<int>(2));
+   BOOST_TEST_EQ(incr3, result<int>(3));
 }
 
 // A transaction where several commands use the same adapter type: aggregates.
 // Includes an empty aggregate
 void test_repeated_adapters_aggregates()
 {
-   // LRANGE, LRANGE, LRANGE
    response<response<std::vector<std::string>, std::vector<std::string>, std::vector<std::string>>>
       resp;
 
    BOOST_TEST_EQ(do_parse("*3\r\n*1\r\n+a\r\n*0\r\n*2\r\n+b\r\n+c\r\n"sv, resp), error_code());
-   auto const& exec = std::get<0>(resp);
+   auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   BOOST_TEST_EQ(std::get<0>(*exec), result<std::vector<std::string>>({"a"}));
-   BOOST_TEST_EQ(std::get<1>(*exec), result<std::vector<std::string>>({}));
-   BOOST_TEST_EQ(std::get<2>(*exec), result<std::vector<std::string>>({"b", "c"}));
+   auto const& [lrange1, lrange2, lrange3] = *exec;
+   BOOST_TEST_EQ(lrange1, result<std::vector<std::string>>({"a"}));
+   BOOST_TEST_EQ(lrange2, result<std::vector<std::string>>({}));
+   BOOST_TEST_EQ(lrange3, result<std::vector<std::string>>({"b", "c"}));
 }
 
 // A transaction where a command fails, but others succeed.
@@ -178,16 +179,17 @@ void test_one_command_error()
    response<response<std::string, int, int>> resp;
 
    BOOST_TEST_EQ(do_parse(input, resp), error_code());
-   auto const& exec = std::get<0>(resp);
+   auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   BOOST_TEST_EQ(std::get<0>(*exec), result<std::string>("OK"));
+   auto const& [set, incr_error, incr] = *exec;
+   BOOST_TEST_EQ(set, result<std::string>("OK"));
    BOOST_TEST_EQ(
-      std::get<1>(*exec),
+      incr_error,
       result<int>(adapter::error{
          resp3::type::simple_error,
          "WRONGTYPE Operation against a key holding the wrong kind of value"}));
-   BOOST_TEST_EQ(std::get<2>(*exec), result<int>(1));
+   BOOST_TEST_EQ(incr, result<int>(1));
 }
 
 // Several commands fail, including commands that would return aggregates.
@@ -211,21 +213,20 @@ void test_several_commands_error()
       resp;
 
    BOOST_TEST_EQ(do_parse(input, resp), error_code());
-   auto const& exec = std::get<0>(resp);
+   auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
+   auto const& [lrange_error, lrange, get_error, hgetall_error, incr] = *exec;
    BOOST_TEST_EQ(
-      std::get<0>(*exec),
+      lrange_error,
       result<std::vector<std::string>>(adapter::error{resp3::type::simple_error, "ERR a"}));
-   BOOST_TEST_EQ(std::get<1>(*exec), result<std::vector<std::string>>({"a", "b"}));
+   BOOST_TEST_EQ(lrange, result<std::vector<std::string>>({"a", "b"}));
+   BOOST_TEST_EQ(get_error, result<std::string>(adapter::error{resp3::type::blob_error, "ERR b"}));
    BOOST_TEST_EQ(
-      std::get<2>(*exec),
-      result<std::string>(adapter::error{resp3::type::blob_error, "ERR b"}));
-   BOOST_TEST_EQ(
-      std::get<3>(*exec),
+      hgetall_error,
       (result<std::map<std::string, std::string>>(
          adapter::error{resp3::type::simple_error, "ERR c"})));
-   BOOST_TEST_EQ(std::get<4>(*exec), result<int>(1));
+   BOOST_TEST_EQ(incr, result<int>(1));
 }
 
 // A NULL received by a non-optional type is stored as an error, too
@@ -234,11 +235,12 @@ void test_command_null()
    response<response<std::string, int>> resp;
 
    BOOST_TEST_EQ(do_parse("*2\r\n_\r\n:1\r\n"sv, resp), error_code());
-   auto const& exec = std::get<0>(resp);
+   auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   BOOST_TEST_EQ(std::get<0>(*exec), result<std::string>(adapter::error{resp3::type::null, ""}));
-   BOOST_TEST_EQ(std::get<1>(*exec), result<int>(1));
+   auto const& [get, incr] = *exec;
+   BOOST_TEST_EQ(get, result<std::string>(adapter::error{resp3::type::null, ""}));
+   BOOST_TEST_EQ(incr, result<int>(1));
 }
 
 // A transaction that errors as a whole. This happens when a command fails
@@ -251,7 +253,7 @@ void test_transaction_aborted()
    // constexpr auto input = "-EXECABORT Transaction discarded because of previous errors.\r\n"sv;
    // response<response<std::string, int>> resp;
    // BOOST_TEST_EQ(do_parse(input, resp), error_code());
-   // auto const& exec = std::get<0>(resp);
+   // auto const& [exec] = resp;
    // BOOST_TEST(exec.has_error());
    // if (exec.has_error()) {
    //    BOOST_TEST_EQ(
@@ -270,7 +272,7 @@ void test_watch_null()
    // only checks the aggregate size of the top-level node, and doesn't handle RESP3 nulls
    // response<response<std::string, int>> resp;
    // BOOST_TEST_EQ(do_parse("_\r\n"sv, resp), error_code());
-   // auto const& exec = std::get<0>(resp);
+   // auto const& [exec] = resp;
    // BOOST_TEST(exec.has_error());
    // if (exec.has_error()) {
    //    BOOST_TEST_EQ(exec.error(), (adapter::error{resp3::type::null, ""}));
@@ -283,8 +285,9 @@ void test_watch_null_optional()
    // TODO: this doesn't compile today, because optional<tuple> is handled by the scalar adapter
    // response<std::optional<response<std::string, int>>> resp;
    // BOOST_TEST_EQ(do_parse("_\r\n"sv, resp), error_code());
-   // BOOST_TEST(std::get<0>(resp).has_value());
-   // BOOST_TEST(!std::get<0>(resp).value().has_value());
+   // auto const& [exec] = resp;
+   // BOOST_TEST(exec.has_value());
+   // BOOST_TEST(!exec.value().has_value());
 }
 
 // The number of elements in the response must match the tuple size
