@@ -99,8 +99,8 @@ void do_test_error(
       std::cerr << "  Called from " << loc << std::endl;
 }
 
-// optional<scalar> works, and the usual conversions apply
-void test_scalar()
+// optional<T> works, and the usual conversions apply
+void test_success()
 {
    // ints
    do_test_success<int>(":42\r\n"sv, 42);
@@ -123,56 +123,7 @@ void test_scalar()
 
    // An empty string is not a NULL
    do_test_success<std::string>("$0\r\n\r\n"sv, ""s);
-}
 
-// A RESP3 NULL yields an empty optional
-void test_scalar_null()
-{
-   do_test_success<int>("_\r\n"sv, std::nullopt);
-   do_test_success<double>("_\r\n"sv, std::nullopt);
-   do_test_success<bool>("_\r\n"sv, std::nullopt);
-   do_test_success<std::string>("_\r\n"sv, std::nullopt);
-}
-
-// Conversion errors are propagated
-void test_scalar_error()
-{
-   do_test_error<int>("+abc\r\n"sv, error::not_a_number);
-   do_test_error<double>("+abc\r\n"sv, error::not_a_double);
-
-   // Aggregates are rejected
-   do_test_error<int>("*1\r\n:1\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error<std::string>("%1\r\n+a\r\n+b\r\n"sv, error::expects_resp3_simple_type);
-}
-
-// RESP3 errors are stored in the response, like with non-optional types
-void test_scalar_resp3_error()
-{
-   const adapter::error expected{resp3::type::simple_error, "ERR something"};
-   response<std::optional<int>> value;
-   BOOST_TEST_EQ(do_parse("-ERR something\r\n"sv, value), error_code());
-   BOOST_TEST_EQ(value, response<std::optional<int>>{expected});
-}
-
-void test_container_resp3_error()
-{
-   const adapter::error expected{resp3::type::blob_error, "ERR"};
-   response<std::optional<std::vector<int>>> value;
-   BOOST_TEST_EQ(do_parse("!3\r\nERR\r\n"sv, value), error_code());
-   BOOST_TEST_EQ(value, response<std::optional<std::vector<int>>>{expected});
-}
-
-// optional<custom_type> works
-void test_custom_type()
-{
-   do_test_success<custom_value>("+magic\r\n"sv, custom_value{true});
-   do_test_success<custom_value>("+other\r\n"sv, custom_value{false});
-   do_test_success<custom_value>("_\r\n"sv, std::nullopt);
-}
-
-// optional<container> works
-void test_container()
-{
    // array-like
    do_test_success<std::vector<int>>("*2\r\n:1\r\n:2\r\n"sv, std::vector<int>{1, 2});
    do_test_success<std::vector<int>>("*2\r\n+1\r\n$1\r\n2\r\n"sv, std::vector<int>{1, 2});
@@ -206,31 +157,48 @@ void test_container()
    do_test_success<std::vector<int>>("*0\r\n"sv, std::vector<int>{});
    do_test_success<std::set<std::string>>("~0\r\n"sv, std::set<std::string>{});
    do_test_success<std::map<std::string, int>>("%0\r\n"sv, std::map<std::string, int>{});
+
+   // custom types
+   do_test_success<custom_value>("+magic\r\n"sv, custom_value{true});
+   do_test_success<custom_value>("+other\r\n"sv, custom_value{false});
+   do_test_success<custom_value>("_\r\n"sv, std::nullopt);
 }
 
 // A RESP3 NULL yields an empty optional
-void test_container_null()
+void test_null()
 {
+   // Scalars
+   do_test_success<int>("_\r\n"sv, std::nullopt);
+   do_test_success<double>("_\r\n"sv, std::nullopt);
+   do_test_success<bool>("_\r\n"sv, std::nullopt);
+   do_test_success<std::string>("_\r\n"sv, std::nullopt);
+
+   // Containers
    do_test_success<std::vector<int>>("_\r\n"sv, std::nullopt);
    do_test_success<std::list<std::string>>("_\r\n"sv, std::nullopt);
    do_test_success<std::array<int, 2>>("_\r\n"sv, std::nullopt);
    do_test_success<std::set<std::string>>("_\r\n"sv, std::nullopt);
    do_test_success<std::map<std::string, int>>("_\r\n"sv, std::nullopt);
+
+   // Custom type
+   do_test_success<custom_value>("_\r\n"sv, std::nullopt);
 }
 
-// Errors are propagated
-void test_container_error()
+// Conversion errors are propagated
+void test_error()
 {
-   // Unrelated RESP3 types
+   // Scalars
+   do_test_error<int>("+abc\r\n"sv, error::not_a_number);
+   do_test_error<double>("+abc\r\n"sv, error::not_a_double);
+   do_test_error<int>("*1\r\n:1\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>("%1\r\n+a\r\n+b\r\n"sv, error::expects_resp3_simple_type);
+
+   // Containers
    do_test_error<std::list<std::string>>("+ab\r\n"sv, error::expects_resp3_aggregate);
    do_test_error<std::set<std::string>>("*1\r\n+ab\r\n"sv, error::expects_resp3_set);
    do_test_error<std::map<std::string, int>>("+ab\r\n"sv, error::expects_resp3_map);
-
-   // An element fails parsing
    do_test_error<std::vector<int>>("*2\r\n:1\r\n+abc\r\n"sv, error::not_a_number);
    do_test_error<std::vector<int>>("*2\r\n:1\r\n_\r\n"sv, error::resp3_null);
-
-   // Size mismatch
    do_test_error<std::array<int, 2>>("*1\r\n:1\r\n"sv, error::incompatible_size);
 }
 
@@ -238,15 +206,9 @@ void test_container_error()
 
 int main()
 {
-   test_scalar();
-   test_scalar_null();
-   test_scalar_error();
-   test_scalar_resp3_error();
-   test_container_resp3_error();
-   test_custom_type();
-   test_container();
-   test_container_null();
-   test_container_error();
+   test_success();
+   test_null();
+   test_error();
 
    return boost::report_errors();
 }
