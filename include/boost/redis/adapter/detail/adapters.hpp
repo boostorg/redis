@@ -399,7 +399,7 @@ public:
       if (on_key_) {
          typename Result::key_type obj{};
          boost_redis_from_bulk(obj, nd, ec);
-         current_ = result.insert(result.end(), {std::move(obj), {}});
+         current_ = result.insert(current_, {std::move(obj), {}});
       } else {
          typename Result::mapped_type obj{};
          boost_redis_from_bulk(obj, nd, ec);
