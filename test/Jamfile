@@ -100,6 +100,7 @@ local tests =
     test_adapters_maps
     test_adapters_string
     test_adapters_array
+    test_adapters_sets
 ;
 
 # Build and run the tests

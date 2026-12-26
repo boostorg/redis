@@ -20,6 +20,7 @@
 #include <iostream>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "sansio_utils.hpp"
 
@@ -109,6 +110,28 @@ std::ostream& operator<<(std::ostream& os, std::map<Key, Value, Compare, Allocat
 
 template <class Key, class Compare, class Allocator>
 std::ostream& operator<<(std::ostream& os, std::set<Key, Compare, Allocator> const& m)
+{
+   return boost::redis::print_container(os, m);
+}
+
+template <class Key, class Compare, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::multiset<Key, Compare, Allocator> const& m)
+{
+   return boost::redis::print_container(os, m);
+}
+
+template <class Key, class Hash, class KeyEqual, class Allocator>
+std::ostream& operator<<(
+   std::ostream& os,
+   std::unordered_set<Key, Hash, KeyEqual, Allocator> const& m)
+{
+   return boost::redis::print_container(os, m);
+}
+
+template <class Key, class Hash, class KeyEqual, class Allocator>
+std::ostream& operator<<(
+   std::ostream& os,
+   std::unordered_multiset<Key, Hash, KeyEqual, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }
