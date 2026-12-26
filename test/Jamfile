@@ -104,6 +104,7 @@ local tests =
     test_adapters_tuple
     test_adapters_optional
     test_adapters_custom
+    test_adapters_ignore
 ;
 
 # Build and run the tests
