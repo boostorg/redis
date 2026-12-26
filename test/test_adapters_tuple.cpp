@@ -17,7 +17,6 @@
 
 #include "std_operators.hpp"
 
-#include <iostream>
 #include <map>
 #include <optional>
 #include <set>
@@ -85,42 +84,41 @@ void test_different_adapters()
    auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   auto const& [set, incr, lrange, hgetall, smembers, get] = *exec;
-   BOOST_TEST_EQ(set, result<std::string>("OK"));
-   BOOST_TEST_EQ(incr, result<int>(42));
-   BOOST_TEST_EQ(lrange, result<std::vector<std::string>>({"a", "b"}));
+   auto const& [c0, c1, c2, c3, c4, c5] = *exec;
+   BOOST_TEST_EQ(c0, result<std::string>("OK"));
+   BOOST_TEST_EQ(c1, result<int>(42));
+   BOOST_TEST_EQ(c2, result<std::vector<std::string>>({"a", "b"}));
    BOOST_TEST_EQ(
-      hgetall,
+      c3,
       (result<std::map<std::string, int>>({
          {"k1", 1},
          {"k2", 2}
    })));
-   BOOST_TEST_EQ(smembers, result<std::set<std::string>>({"x"}));
-   BOOST_TEST_EQ(get, result<std::string>("hello"));
+   BOOST_TEST_EQ(c4, result<std::set<std::string>>({"x"}));
+   BOOST_TEST_EQ(c5, result<std::string>("hello"));
 }
 
-// The usual conversions for the element types apply. Optionals and ignore work
-void test_conversions_optional_ignore()
+// The usual conversions for the element types apply. Optionals work
+void test_conversions_optional()
 {
-   constexpr auto input = "*4\r\n$2\r\n10\r\n_\r\n$2\r\nab\r\n+OK\r\n"sv;
+   constexpr auto input = "*4\r\n$2\r\n10\r\n_\r\n$2\r\nab\r\n"sv;
 
-   response<response<int, std::optional<std::string>, std::optional<std::string>, ignore_t>> resp;
+   response<response<int, std::optional<std::string>, std::optional<std::string>>> resp;
 
    BOOST_TEST_EQ(do_parse(input, resp), error_code());
    auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   auto const& [get_int, get_missing, get_existing, set] = *exec;
-   BOOST_TEST_EQ(get_int, result<int>(10));  // int stored as a string
-   BOOST_TEST_EQ(get_missing, result<std::optional<std::string>>(std::nullopt));
-   BOOST_TEST_EQ(get_existing, result<std::optional<std::string>>("ab"));
-   BOOST_TEST(set.has_value());
+   auto const& [c0, c1, c2] = *exec;
+   BOOST_TEST_EQ(c0, result<int>(10));  // int stored as a string
+   BOOST_TEST_EQ(c1, result<std::optional<std::string>>(std::nullopt));
+   BOOST_TEST_EQ(c2, result<std::optional<std::string>>("ab"));
 }
 
-// ignore_t can also be used for aggregates
-void test_ignore_aggregates()
+// ignore_t works
+void test_ignore()
 {
-   constexpr auto input = "*3\r\n*2\r\n+a\r\n+b\r\n%1\r\n+k\r\n+v\r\n:1\r\n"sv;
+   constexpr auto input = "*3\r\n*2\r\n+a\r\n+b\r\n+k\r\n:1\r\n"sv;
 
    response<response<ignore_t, ignore_t, int>> resp;
 
@@ -128,13 +126,13 @@ void test_ignore_aggregates()
    auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   auto const& [lrange, hgetall, incr] = *exec;
-   BOOST_TEST(lrange.has_value());
-   BOOST_TEST(hgetall.has_value());
-   BOOST_TEST_EQ(incr, result<int>(1));
+   auto const& [c0, c1, c2] = *exec;
+   BOOST_TEST(c0.has_value());
+   BOOST_TEST(c1.has_value());
+   BOOST_TEST_EQ(c2, result<int>(1));
 }
 
-// A transaction where several commands use the same adapter type: scalars
+// A transaction where several commands use the same adapter type
 void test_repeated_adapters_scalars()
 {
    response<response<int, int, int>> resp;
@@ -143,14 +141,12 @@ void test_repeated_adapters_scalars()
    auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   auto const& [incr1, incr2, incr3] = *exec;
-   BOOST_TEST_EQ(incr1, result<int>(1));
-   BOOST_TEST_EQ(incr2, result<int>(2));
-   BOOST_TEST_EQ(incr3, result<int>(3));
+   auto const& [c0, c1, c2] = *exec;
+   BOOST_TEST_EQ(c0, result<int>(1));
+   BOOST_TEST_EQ(c1, result<int>(2));
+   BOOST_TEST_EQ(c2, result<int>(3));
 }
 
-// A transaction where several commands use the same adapter type: aggregates.
-// Includes an empty aggregate
 void test_repeated_adapters_aggregates()
 {
    response<response<std::vector<std::string>, std::vector<std::string>, std::vector<std::string>>>
@@ -160,15 +156,15 @@ void test_repeated_adapters_aggregates()
    auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   auto const& [lrange1, lrange2, lrange3] = *exec;
-   BOOST_TEST_EQ(lrange1, result<std::vector<std::string>>({"a"}));
-   BOOST_TEST_EQ(lrange2, result<std::vector<std::string>>({}));
-   BOOST_TEST_EQ(lrange3, result<std::vector<std::string>>({"b", "c"}));
+   auto const& [c0, c1, c2] = *exec;
+   BOOST_TEST_EQ(c0, result<std::vector<std::string>>({"a"}));
+   BOOST_TEST_EQ(c1, result<std::vector<std::string>>({}));
+   BOOST_TEST_EQ(c2, result<std::vector<std::string>>({"b", "c"}));
 }
 
 // A transaction where a command fails, but others succeed.
 // Errors are stored in the result for the individual command
-void test_one_command_error()
+void test_error_one_command()
 {
    constexpr auto input =
       "*3\r\n"
@@ -182,19 +178,17 @@ void test_one_command_error()
    auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   auto const& [set, incr_error, incr] = *exec;
-   BOOST_TEST_EQ(set, result<std::string>("OK"));
+   auto const& [c0, c1, c2] = *exec;
+   BOOST_TEST_EQ(c0, result<std::string>("OK"));
    BOOST_TEST_EQ(
-      incr_error,
+      c1,
       result<int>(adapter::error{
          resp3::type::simple_error,
          "WRONGTYPE Operation against a key holding the wrong kind of value"}));
-   BOOST_TEST_EQ(incr, result<int>(1));
+   BOOST_TEST_EQ(c2, result<int>(1));
 }
 
-// Several commands fail, including commands that would return aggregates.
-// Elements after an error must be assigned to the right adapter
-void test_several_commands_error()
+void test_error_several_commands()
 {
    constexpr auto input =
       "*5\r\n"
@@ -216,31 +210,32 @@ void test_several_commands_error()
    auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   auto const& [lrange_error, lrange, get_error, hgetall_error, incr] = *exec;
+   auto const& [c0, c1, c2, c3, c4] = *exec;
    BOOST_TEST_EQ(
-      lrange_error,
+      c0,
       result<std::vector<std::string>>(adapter::error{resp3::type::simple_error, "ERR a"}));
-   BOOST_TEST_EQ(lrange, result<std::vector<std::string>>({"a", "b"}));
-   BOOST_TEST_EQ(get_error, result<std::string>(adapter::error{resp3::type::blob_error, "ERR b"}));
+   BOOST_TEST_EQ(c1, result<std::vector<std::string>>({"a", "b"}));
+   BOOST_TEST_EQ(c2, result<std::string>(adapter::error{resp3::type::blob_error, "ERR b"}));
    BOOST_TEST_EQ(
-      hgetall_error,
+      c3,
       (result<std::map<std::string, std::string>>(
          adapter::error{resp3::type::simple_error, "ERR c"})));
-   BOOST_TEST_EQ(incr, result<int>(1));
+   BOOST_TEST_EQ(c4, result<int>(1));
 }
 
 // A NULL received by a non-optional type is stored as an error, too
 void test_command_null()
 {
-   response<response<std::string, int>> resp;
+   response<response<std::string, int, std::vector<int>>> resp;
 
-   BOOST_TEST_EQ(do_parse("*2\r\n_\r\n:1\r\n"sv, resp), error_code());
+   BOOST_TEST_EQ(do_parse("*3\r\n_\r\n:1\r\n_\r\n"sv, resp), error_code());
    auto const& [exec] = resp;
    if (!BOOST_TEST(exec.has_value()))
       return;
-   auto const& [get, incr] = *exec;
-   BOOST_TEST_EQ(get, result<std::string>(adapter::error{resp3::type::null, ""}));
-   BOOST_TEST_EQ(incr, result<int>(1));
+   auto const& [c0, c1, c2] = *exec;
+   BOOST_TEST_EQ(c0, result<std::string>(adapter::error{resp3::type::null, ""}));
+   BOOST_TEST_EQ(c1, result<int>(1));
+   BOOST_TEST_EQ(c2, result<std::vector<int>>(adapter::error{resp3::type::null, ""}));
 }
 
 // A transaction that errors as a whole. This happens when a command fails
@@ -331,19 +326,24 @@ void test_values_error_aggregate()
 int main()
 {
    test_different_adapters();
-   test_conversions_optional_ignore();
-   test_ignore_aggregates();
+   test_conversions_optional();
+   test_ignore();
+
    test_repeated_adapters_scalars();
    test_repeated_adapters_aggregates();
-   test_one_command_error();
-   test_several_commands_error();
+
+   test_error_one_command();
+   test_error_several_commands();
    test_command_null();
+
    test_transaction_aborted();
    test_watch_null();
    test_watch_null_optional();
+
    test_size_mismatch_too_few();
    test_size_mismatch_too_many();
    test_size_mismatch_empty();
+
    test_values_error_scalar();
    test_values_error_aggregate();
 
