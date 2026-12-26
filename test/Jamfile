@@ -98,6 +98,7 @@ local tests =
     test_adapters_double
     test_adapters_bool
     test_adapters_maps
+    test_adapters_string
 ;
 
 # Build and run the tests
