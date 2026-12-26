@@ -25,9 +25,9 @@ using boost::redis::resp3::parser;
 using boost::system::error_code;
 using boost::redis::adapter::result;
 
-// ignore_t and result<ignore_t> discard any response, but RESP3 errors and NULLs
-// (including the ones nested in aggregates) are reported via the error code.
-// Every case is checked with both types.
+// ignore_t and result<ignore_t> discard any response, but report errors and NULLs
+// via the error code. result<ignore_t> doesn't set the result on error (probably
+// to make the interaction with response<X, ignore_t> easier).
 
 namespace {
 
@@ -87,25 +87,25 @@ void do_test_error(
 // Any non-error, non-NULL node type is accepted
 void test_success_simple()
 {
-   do_test_success("+abc\r\n"sv);                // simple string
-   do_test_success("+\r\n"sv);                   // empty simple string
-   do_test_success("$3\r\nabc\r\n"sv);           // blob string
-   do_test_success("$0\r\n\r\n"sv);              // empty blob string
-   do_test_success(":42\r\n"sv);                 // number
-   do_test_success(",4.2\r\n"sv);                // double
-   do_test_success("#t\r\n"sv);                  // boolean
-   do_test_success("#f\r\n"sv);                  // boolean
+   do_test_success("+abc\r\n"sv);                   // simple string
+   do_test_success("+\r\n"sv);                      // empty simple string
+   do_test_success("$3\r\nabc\r\n"sv);              // blob string
+   do_test_success("$0\r\n\r\n"sv);                 // empty blob string
+   do_test_success(":42\r\n"sv);                    // number
+   do_test_success(",4.2\r\n"sv);                   // double
+   do_test_success("#t\r\n"sv);                     // boolean
+   do_test_success("#f\r\n"sv);                     // boolean
    do_test_success("(12345678901234567890\r\n"sv);  // big number
-   do_test_success("=7\r\ntxt:abc\r\n"sv);       // verbatim string
+   do_test_success("=7\r\ntxt:abc\r\n"sv);          // verbatim string
 }
 
 void test_success_aggregate()
 {
-   do_test_success("*2\r\n+abc\r\n:42\r\n"sv);          // array
-   do_test_success(">2\r\n+abc\r\n:42\r\n"sv);          // push
-   do_test_success("~2\r\n+abc\r\n:42\r\n"sv);          // set
-   do_test_success("%1\r\n+abc\r\n:42\r\n"sv);          // map
-   do_test_success("|1\r\n+abc\r\n:42\r\n"sv);          // attribute
+   do_test_success("*2\r\n+abc\r\n:42\r\n"sv);  // array
+   do_test_success(">2\r\n+abc\r\n:42\r\n"sv);  // push
+   do_test_success("~2\r\n+abc\r\n:42\r\n"sv);  // set
+   do_test_success("%1\r\n+abc\r\n:42\r\n"sv);  // map
+   do_test_success("|1\r\n+abc\r\n:42\r\n"sv);  // attribute
 
    // Empty aggregates
    do_test_success("*0\r\n"sv);
