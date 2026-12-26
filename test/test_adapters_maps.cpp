@@ -155,6 +155,20 @@ void test_maps()
          {"abc", "def"}
    });
 
+   do_test_success(
+      "%2\r\n:1\r\n#t\r\n:2\r\n#f\r\n"sv,
+      Map<int, bool>{
+         {1, true },
+         {2, false}
+   });
+
+   do_test_success(
+      "%2\r\n#t\r\n:1\r\n#f\r\n:2\r\n"sv,
+      Map<bool, int>{
+         {true,  1},
+         {false, 2}
+   });
+
    // Optionals
    do_test_success(
       "%1\r\n:123\r\n:456\r\n"sv,
@@ -225,6 +239,10 @@ void test_vector()
 
    // Other scalar types
    do_test_success("%1\r\n+123\r\n+456\r\n"sv, std::vector<int>{123, 456});
+
+   // TODO: std::vector<bool> should work. It doesn't compile today because
+   // vector_impl passes result.back() (a proxy object) to boost_redis_from_bulk
+   // do_test_success("%1\r\n#t\r\n#f\r\n"sv, std::vector<bool>{true, false});
 
    // Optionals
    do_test_success("%1\r\n+123\r\n_\r\n"sv, std::vector<std::optional<int>>{123, std::nullopt});
