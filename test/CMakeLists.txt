@@ -63,6 +63,7 @@ boost_redis_make_test(test_subscription_tracker)
 boost_redis_make_test(test_push_parser)
 boost_redis_make_test(test_config)
 boost_redis_make_test(test_parser)
+boost_redis_make_test(test_error_enum)
 boost_redis_make_test(test_adapters)
 
 # Tests that require a real Redis server
