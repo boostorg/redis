@@ -40,6 +40,8 @@ using boost::system::error_code;
 // tree and flat_tree store all the nodes they receive, including RESP3 errors and NULLs.
 // result<tree> and result<flat_tree> store RESP3 errors (at any depth) as an error,
 // but NULLs are stored as regular nodes.
+// TODO: this should be covering response<tree> and response<flat_tree>, rather than
+//   the top-level response adapters.
 
 namespace {
 
