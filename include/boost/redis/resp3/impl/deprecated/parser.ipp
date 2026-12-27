@@ -1,19 +1,20 @@
-/* Copyright (c) 2018-2024 Marcelo Zimbres Silva (mzimbres@gmail.com)
+/* Copyright (c) Marcelo Zimbres Silva (mzimbres@gmail.com)
  *
  * Distributed under the Boost Software License, Version 1.0. (See
  * accompanying file LICENSE.txt)
  */
 
 #include <boost/redis/error.hpp>
-#include <boost/redis/resp3/parser.hpp>
+#include <boost/redis/resp3/deprecated/parser.hpp>
 
 #include <boost/assert.hpp>
 
 #include <charconv>
 #include <cstddef>
 #include <limits>
+#include <algorithm>
 
-namespace boost::redis::resp3 {
+namespace boost::redis::resp3::deprecated {
 
 void to_int(std::size_t& i, std::string_view sv, system::error_code& ec)
 {
@@ -203,4 +204,4 @@ bool parser::is_parsing() const noexcept
    return !v;
 }
 
-}  // namespace boost::redis::resp3
+}  // namespace boost::redis::resp3::deprecated
