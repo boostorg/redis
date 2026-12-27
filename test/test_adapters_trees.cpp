@@ -58,19 +58,9 @@ error_code do_parse(std::string_view from, T& into)
    return {};
 }
 
-// tree holds owning nodes, so make it comparable with node_view
-std::vector<node_view> to_views(tree const& t)
-{
-   std::vector<node_view> res;
-   for (auto const& nd : t)
-      res.push_back({nd.data_type, nd.aggregate_size, nd.depth, nd.value});
-   return res;
-}
-
 bool check_nodes(tree const& t, boost::span<node_view const> expected)
 {
-   auto actual = to_views(t);
-   return BOOST_TEST_ALL_EQ(actual.begin(), actual.end(), expected.begin(), expected.end());
+   return BOOST_TEST_ALL_EQ(t.begin(), t.end(), expected.begin(), expected.end());
 }
 
 bool check_nodes(flat_tree const& t, boost::span<node_view const> expected)
