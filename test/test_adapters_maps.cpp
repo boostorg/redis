@@ -40,7 +40,7 @@ using boost::redis::test::custom_hash;
 using boost::redis::test::custom_value;
 using boost::redis::test::do_parse;
 using boost::redis::test::do_test_error;
-using boost::redis::test::do_test_success;
+using boost::redis::test::parse_and_check;
 
 // Maps and attributes can be received in the following data types:
 // (K and V are scalars: ints, double, bool, optional<T>...)
@@ -62,50 +62,50 @@ template <template <class...> class Map>
 void test_maps()
 {
    // Scalars
-   do_test_success(
+   parse_and_check(
       "%1\r\n:123\r\n:456\r\n"sv,
       Map<int, int>{
          {123, 456}
    });
 
-   do_test_success(
+   parse_and_check(
       "%1\r\n+123\r\n+456\r\n"sv,
       Map<int, int>{
          {123, 456}
    });  // int conversions work
 
-   do_test_success(
+   parse_and_check(
       "%1\r\n:123\r\n+abc\r\n"sv,
       Map<int, std::string>{
          {123, "abc"}
    });
 
-   do_test_success(
+   parse_and_check(
       "%1\r\n+abc\r\n:123\r\n"sv,
       Map<std::string, int>{
          {"abc", 123}
    });
 
-   do_test_success(
+   parse_and_check(
       "%1\r\n+abc\r\n:123\r\n"sv,
       Map<std::string, std::string>{
          {"abc", "123"}
    });
 
-   do_test_success(
+   parse_and_check(
       "%1\r\n:abc\r\n:def\r\n"sv,
       Map<std::string, std::string>{
          {"abc", "def"}
    });
 
-   do_test_success(
+   parse_and_check(
       "%2\r\n:1\r\n#t\r\n:2\r\n#f\r\n"sv,
       Map<int, bool>{
          {1, true },
          {2, false}
    });
 
-   do_test_success(
+   parse_and_check(
       "%2\r\n#t\r\n:1\r\n#f\r\n:2\r\n"sv,
       Map<bool, int>{
          {true,  1},
@@ -113,36 +113,36 @@ void test_maps()
    });
 
    // Optionals
-   do_test_success(
+   parse_and_check(
       "%1\r\n:123\r\n:456\r\n"sv,
       Map<int, std::optional<int>>{
          {123, {456}}
    });
 
-   do_test_success(
+   parse_and_check(
       "%1\r\n:123\r\n_\r\n"sv,
       Map<int, std::optional<int>>{
          {123, std::nullopt}
    });
 
-   do_test_success(
+   parse_and_check(
       "%2\r\n:1\r\n:10\r\n_\r\n:20\r\n"sv,
       Map<std::optional<int>, int>{
          {1,            10},
          {std::nullopt, 20}
    });
 
-   do_test_success(
+   parse_and_check(
       "%1\r\n_\r\n_\r\n"sv,
       Map<std::optional<int>, std::optional<int>>{
          {std::nullopt, std::nullopt}
    });
 
    // Empty values
-   do_test_success("%0\r\n"sv, Map<std::string, std::string>{});
+   parse_and_check("%0\r\n"sv, Map<std::string, std::string>{});
 
    // Several key/value pairs
-   do_test_success(
+   parse_and_check(
       "%2\r\n+ef\r\n+gh\r\n+ab\r\n+cd\r\n"sv,
       Map<std::string, std::string>{
          {"ef", "gh"},
@@ -150,21 +150,21 @@ void test_maps()
    });
 
    // Custom type (boost_redis_from_bulk)
-   do_test_success(
+   parse_and_check(
       "%2\r\n+magic\r\n:1\r\n+other\r\n:2\r\n"sv,
       Map<custom_value, int>{
          {custom_value{resp3::type::simple_string, "magic"}, 1},
          {custom_value{resp3::type::simple_string, "other"}, 2}
    });
 
-   do_test_success(
+   parse_and_check(
       "%2\r\n:1\r\n+magic\r\n:2\r\n+other\r\n"sv,
       Map<int, custom_value>{
          {1, custom_value{resp3::type::simple_string, "magic"}},
          {2, custom_value{resp3::type::simple_string, "other"}}
    });
 
-   do_test_success(
+   parse_and_check(
       "%1\r\n+magic\r\n+other\r\n"sv,
       Map<custom_value, custom_value>{
          {custom_value{resp3::type::simple_string, "magic"},
@@ -173,7 +173,7 @@ void test_maps()
 
    // TODO: optional here should work
    // // Optional, as key
-   // do_test_success(
+   // parse_and_check(
    //    "%2\r\n+magic\r\n:1\r\n_\r\n:2\r\n"sv,
    //    Map<std::optional<custom_value>, int>{
    //       {custom_value{resp3::type::simple_string, "magic"}, 1},
@@ -181,7 +181,7 @@ void test_maps()
    // });
 
    // // Optional, as value
-   // do_test_success(
+   // parse_and_check(
    //    "%2\r\n:1\r\n+magic\r\n:2\r\n_\r\n"sv,
    //    Map<int, std::optional<custom_value>>{
    //       {1, custom_value{resp3::type::simple_string, "magic"}},
@@ -195,12 +195,12 @@ void test_duplicate_keys()
    constexpr auto input = "%2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv;
 
    // Unique-key containers keep the last value
-   do_test_success(
+   parse_and_check(
       input,
       std::map<std::string, std::string>{
          {"ab", "ef"}
    });
-   do_test_success(
+   parse_and_check(
       input,
       std::unordered_map<std::string, std::string>{
          {"ab", "ef"}
@@ -208,25 +208,25 @@ void test_duplicate_keys()
 
    // Multi-key containers keep all values, in the order they were received
    // TODO: this is not the case today, but it should probably be, fix is trivial.
-   do_test_success(
+   parse_and_check(
       input,
       std::multimap<std::string, std::string>{
          {"ab", "ef"},
          {"ab", "cd"},
    });
-   do_test_success(
+   parse_and_check(
       input,
       std::unordered_multimap<std::string, std::string>{
          {"ab", "cd"},
          {"ab", "ef"}
    });
-   do_test_success(
+   parse_and_check(
       input,
       vector_of_pairs<std::string, std::string>{
          {"ab", "cd"},
          {"ab", "ef"}
    });
-   do_test_success(input, std::vector<std::string>{"ab", "cd", "ab", "ef"});
+   parse_and_check(input, std::vector<std::string>{"ab", "cd", "ab", "ef"});
 }
 
 // Parsing several messages into the same object appends the elements
@@ -248,14 +248,14 @@ void test_several_messages()
 void test_attribute()
 {
    // map
-   do_test_success(
+   parse_and_check(
       "|1\r\n+ab\r\n+cd\r\n"sv,
       std::map<std::string, std::string>{
          {"ab", "cd"}
    });
 
    // multimap
-   do_test_success(
+   parse_and_check(
       "|2\r\n+ab\r\n+cd\r\n+ab\r\n+ef\r\n"sv,
       std::multimap<std::string, std::string>{
          {"ab", "ef"},
@@ -263,7 +263,7 @@ void test_attribute()
    });
 
    // vector of pairs
-   do_test_success(
+   parse_and_check(
       "|2\r\n+ef\r\n+gh\r\n+ab\r\n+cd\r\n"sv,
       vector_of_pairs<std::string, std::string>{
          {"ef", "gh"},
@@ -271,17 +271,17 @@ void test_attribute()
    });
 
    // vector
-   do_test_success("|1\r\n+ab\r\n+cd\r\n"sv, std::vector<std::string>{"ab", "cd"});
+   parse_and_check("|1\r\n+ab\r\n+cd\r\n"sv, std::vector<std::string>{"ab", "cd"});
 
    // int keys
-   do_test_success(
+   parse_and_check(
       "|1\r\n:123\r\n+abc\r\n"sv,
       std::map<int, std::string>{
          {123, "abc"}
    });
 
    // optional
-   do_test_success(
+   parse_and_check(
       "|2\r\n+ab\r\n:1\r\n+cd\r\n_\r\n"sv,
       std::map<std::string, std::optional<int>>{
          {"ab", 1           },
@@ -289,7 +289,7 @@ void test_attribute()
    });
 
    // custom type
-   do_test_success(
+   parse_and_check(
       "|1\r\n+magic\r\n+other\r\n"sv,
       std::map<custom_value, custom_value>{
          {custom_value{resp3::type::simple_string, "magic"},
@@ -303,14 +303,14 @@ void test_custom_allocator()
    constexpr auto input = "%2\r\n:1\r\n:10\r\n:2\r\n:20\r\n"sv;
    using pair_alloc = custom_allocator<std::pair<int const, int>>;
 
-   do_test_success(
+   parse_and_check(
       input,
       std::map<int, int, std::less<int>, pair_alloc>{
          {1, 10},
          {2, 20}
    });
 
-   do_test_success(
+   parse_and_check(
       input,
       std::multimap<int, int, std::less<int>, pair_alloc>{
          {1, 10},
@@ -319,42 +319,42 @@ void test_custom_allocator()
 
    // TODO: unordered containers with custom allocators should work.
    // impl_map's unordered_map/unordered_multimap specializations lack the mapped type
-   // do_test_success(
+   // parse_and_check(
    //    input,
    //    std::unordered_map<int, int, std::hash<int>, std::equal_to<int>, pair_alloc>{
    //       {1, 10},
    //       {2, 20}
    // });
 
-   // do_test_success(
+   // parse_and_check(
    //    input,
    //    std::unordered_multimap<int, int, std::hash<int>, std::equal_to<int>, pair_alloc>{
    //       {1, 10},
    //       {2, 20}
    // });
 
-   do_test_success(
+   parse_and_check(
       input,
       std::vector<std::pair<int, int>, custom_allocator<std::pair<int, int>>>{
          {1, 10},
          {2, 20}
    });
 
-   do_test_success(input, std::vector<int, custom_allocator<int>>{1, 10, 2, 20});
+   parse_and_check(input, std::vector<int, custom_allocator<int>>{1, 10, 2, 20});
 }
 
 void test_custom_compare()
 {
    constexpr auto input = "%2\r\n:1\r\n:10\r\n:2\r\n:20\r\n"sv;
 
-   do_test_success(
+   parse_and_check(
       input,
       std::map<int, int, std::greater<>>{
          {1, 10},
          {2, 20}
    });
 
-   do_test_success(
+   parse_and_check(
       input,
       std::multimap<int, int, std::greater<>>{
          {1, 10},
@@ -366,14 +366,14 @@ void test_custom_hash()
 {
    constexpr auto input = "%2\r\n:1\r\n:10\r\n:2\r\n:20\r\n"sv;
 
-   do_test_success(
+   parse_and_check(
       input,
       std::unordered_map<int, int, custom_hash, custom_equal>{
          {1, 10},
          {2, 20}
    });
 
-   do_test_success(
+   parse_and_check(
       input,
       std::unordered_multimap<int, int, custom_hash, custom_equal>{
          {1, 10},

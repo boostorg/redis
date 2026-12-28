@@ -58,7 +58,7 @@ system::error_code do_parse(std::string_view from, T& into)
 
 // Checks that parsing input into a response<T> succeeds and yields the expected value
 template <class T>
-void do_test_success(
+void parse_and_check(
    std::string_view input,
    T expected,
    source_location loc = BOOST_CURRENT_LOCATION)

@@ -38,7 +38,7 @@ using boost::redis::test::custom_equal;
 using boost::redis::test::custom_hash;
 using boost::redis::test::custom_value;
 using boost::redis::test::do_test_error;
-using boost::redis::test::do_test_success;
+using boost::redis::test::parse_and_check;
 
 // Sets can be received in the following data types:
 // (T is a scalar: ints, double, bool, string, optional<T>...)
@@ -54,19 +54,19 @@ template <template <class...> class Set>
 void test_sets()
 {
    // Scalars. The usual conversions for the element types apply
-   do_test_success("~2\r\n+ab\r\n$2\r\ncd\r\n"sv, Set<std::string>{"ab", "cd"});
-   do_test_success("~2\r\n:1\r\n:2\r\n"sv, Set<int>{1, 2});
-   do_test_success("~2\r\n+1\r\n$1\r\n2\r\n"sv, Set<int>{1, 2});
-   do_test_success("~2\r\n:1\r\n:2\r\n"sv, Set<std::string>{"1", "2"});
-   do_test_success("~2\r\n,1.5\r\n+2.5\r\n"sv, Set<double>{1.5, 2.5});
-   do_test_success("~2\r\n#t\r\n#f\r\n"sv, Set<bool>{true, false});
+   parse_and_check("~2\r\n+ab\r\n$2\r\ncd\r\n"sv, Set<std::string>{"ab", "cd"});
+   parse_and_check("~2\r\n:1\r\n:2\r\n"sv, Set<int>{1, 2});
+   parse_and_check("~2\r\n+1\r\n$1\r\n2\r\n"sv, Set<int>{1, 2});
+   parse_and_check("~2\r\n:1\r\n:2\r\n"sv, Set<std::string>{"1", "2"});
+   parse_and_check("~2\r\n,1.5\r\n+2.5\r\n"sv, Set<double>{1.5, 2.5});
+   parse_and_check("~2\r\n#t\r\n#f\r\n"sv, Set<bool>{true, false});
 
    // Optionals
-   do_test_success("~3\r\n:1\r\n_\r\n:3\r\n"sv, Set<std::optional<int>>{1, std::nullopt, 3});
-   do_test_success("~2\r\n_\r\n+ab\r\n"sv, Set<std::optional<std::string>>{std::nullopt, "ab"});
+   parse_and_check("~3\r\n:1\r\n_\r\n:3\r\n"sv, Set<std::optional<int>>{1, std::nullopt, 3});
+   parse_and_check("~2\r\n_\r\n+ab\r\n"sv, Set<std::optional<std::string>>{std::nullopt, "ab"});
 
    // Custom type (boost_redis_from_bulk)
-   do_test_success(
+   parse_and_check(
       "~2\r\n+magic\r\n+other\r\n"sv,
       Set<custom_value>{
          custom_value{resp3::type::simple_string, "magic"},
@@ -74,15 +74,15 @@ void test_sets()
    });
 
    // TODO: optional here should work
-   // do_test_success(
+   // parse_and_check(
    //    "~2\r\n+magic\r\n_\r\n"sv,
    //    Set<std::optional<custom_value>>{
    //       custom_value{resp3::type::simple_string, "magic"},
    //       std::nullopt});
 
    // Empty values
-   do_test_success("~0\r\n"sv, Set<std::string>{});
-   do_test_success("~0\r\n"sv, Set<int>{});
+   parse_and_check("~0\r\n"sv, Set<std::string>{});
+   parse_and_check("~0\r\n"sv, Set<int>{});
 }
 
 // Duplicates: the behavior depends on the container
@@ -91,12 +91,12 @@ void test_duplicates()
    constexpr auto input = "~3\r\n+ab\r\n+cd\r\n+ab\r\n"sv;
 
    // Unique-key containers keep a single copy
-   do_test_success(input, std::set<std::string>{"ab", "cd"});
-   do_test_success(input, std::unordered_set<std::string>{"ab", "cd"});
+   parse_and_check(input, std::set<std::string>{"ab", "cd"});
+   parse_and_check(input, std::unordered_set<std::string>{"ab", "cd"});
 
    // Multi-key containers keep all values
-   do_test_success(input, std::multiset<std::string>{"ab", "ab", "cd"});
-   do_test_success(input, std::unordered_multiset<std::string>{"ab", "ab", "cd"});
+   parse_and_check(input, std::multiset<std::string>{"ab", "ab", "cd"});
+   parse_and_check(input, std::unordered_multiset<std::string>{"ab", "ab", "cd"});
 }
 
 // Containers with custom allocators, comparison functions and hashes are supported
@@ -105,10 +105,10 @@ void test_custom_allocator()
    constexpr auto input = "~2\r\n:1\r\n:2\r\n"sv;
    using alloc = custom_allocator<int>;
 
-   do_test_success(input, std::set<int, std::less<int>, alloc>{1, 2});
-   do_test_success(input, std::multiset<int, std::less<int>, alloc>{1, 2});
-   do_test_success(input, std::unordered_set<int, std::hash<int>, std::equal_to<int>, alloc>{1, 2});
-   do_test_success(
+   parse_and_check(input, std::set<int, std::less<int>, alloc>{1, 2});
+   parse_and_check(input, std::multiset<int, std::less<int>, alloc>{1, 2});
+   parse_and_check(input, std::unordered_set<int, std::hash<int>, std::equal_to<int>, alloc>{1, 2});
+   parse_and_check(
       input,
       std::unordered_multiset<int, std::hash<int>, std::equal_to<int>, alloc>{1, 2});
 }
@@ -117,16 +117,16 @@ void test_custom_compare()
 {
    constexpr auto input = "~2\r\n:1\r\n:2\r\n"sv;
 
-   do_test_success(input, std::set<int, std::greater<>>{1, 2});
-   do_test_success(input, std::multiset<int, std::greater<>>{1, 2});
+   parse_and_check(input, std::set<int, std::greater<>>{1, 2});
+   parse_and_check(input, std::multiset<int, std::greater<>>{1, 2});
 }
 
 void test_custom_hash()
 {
    constexpr auto input = "~2\r\n:1\r\n:2\r\n"sv;
 
-   do_test_success(input, std::unordered_set<int, custom_hash, custom_equal>{1, 2});
-   do_test_success(input, std::unordered_multiset<int, custom_hash, custom_equal>{1, 2});
+   parse_and_check(input, std::unordered_set<int, custom_hash, custom_equal>{1, 2});
+   parse_and_check(input, std::unordered_multiset<int, custom_hash, custom_equal>{1, 2});
 }
 
 // Sets accept only RESP3 sets

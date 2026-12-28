@@ -29,7 +29,7 @@ using namespace std::literals;
 using boost::system::error_code;
 using boost::redis::test::custom_allocator;
 using boost::redis::test::do_test_error;
-using boost::redis::test::do_test_success;
+using boost::redis::test::parse_and_check;
 
 namespace {
 
@@ -50,32 +50,32 @@ std::ostream& operator<<(std::ostream& os, custom_traits_string const& s)
 void test_success()
 {
    // simple string
-   do_test_success("+hello\r\n"sv, "hello"s);
+   parse_and_check("+hello\r\n"sv, "hello"s);
 
    // blob string
-   do_test_success("$5\r\nhello\r\n"sv, "hello"s);
+   parse_and_check("$5\r\nhello\r\n"sv, "hello"s);
 
    // blob strings are binary-safe, so they can contain CRLF and NULL characters
-   do_test_success("$4\r\na\r\nb\r\n"sv, "a\r\nb"s);
-   do_test_success("$3\r\na\0b\r\n"sv, "a\0b"s);
+   parse_and_check("$4\r\na\r\nb\r\n"sv, "a\r\nb"s);
+   parse_and_check("$3\r\na\0b\r\n"sv, "a\0b"s);
 
    // verbatim string. The encoding prefix is not removed
-   do_test_success("=9\r\ntxt:hello\r\n"sv, "txt:hello"s);
+   parse_and_check("=9\r\ntxt:hello\r\n"sv, "txt:hello"s);
 
    // streamed string. Parts are concatenated
-   do_test_success("$?\r\n;2\r\nhe\r\n;3\r\nllo\r\n;0\r\n"sv, "hello"s);
+   parse_and_check("$?\r\n;2\r\nhe\r\n;3\r\nllo\r\n;0\r\n"sv, "hello"s);
 }
 
 // Other scalar RESP3 types are accepted, and their textual representation is stored
 void test_other_resp3_types()
 {
-   do_test_success(":42\r\n"sv, "42"s);    // number
-   do_test_success(":-42\r\n"sv, "-42"s);  // number
-   do_test_success(",4.2\r\n"sv, "4.2"s);  // doublean
-   do_test_success(",inf\r\n"sv, "inf"s);  // doublean
-   do_test_success("#t\r\n"sv, "t"s);      // boolean
-   do_test_success("#f\r\n"sv, "f"s);      // boolean
-   do_test_success(
+   parse_and_check(":42\r\n"sv, "42"s);    // number
+   parse_and_check(":-42\r\n"sv, "-42"s);  // number
+   parse_and_check(",4.2\r\n"sv, "4.2"s);  // doublean
+   parse_and_check(",inf\r\n"sv, "inf"s);  // doublean
+   parse_and_check("#t\r\n"sv, "t"s);      // boolean
+   parse_and_check("#f\r\n"sv, "f"s);      // boolean
+   parse_and_check(
       "(3492890328409238509324850943850943825024385\r\n"sv,  // big number
       "3492890328409238509324850943850943825024385"s);
 }
@@ -84,23 +84,23 @@ void test_other_resp3_types()
 void test_custom_allocator_traits()
 {
    // custom allocator
-   do_test_success("+hello\r\n"sv, custom_alloc_string("hello"));
-   do_test_success("$5\r\nhello\r\n"sv, custom_alloc_string("hello"));
-   do_test_success("$0\r\n\r\n"sv, custom_alloc_string());
+   parse_and_check("+hello\r\n"sv, custom_alloc_string("hello"));
+   parse_and_check("$5\r\nhello\r\n"sv, custom_alloc_string("hello"));
+   parse_and_check("$0\r\n\r\n"sv, custom_alloc_string());
 
    // custom char traits
-   do_test_success("+hello\r\n"sv, custom_traits_string("hello"));
-   do_test_success("$5\r\nhello\r\n"sv, custom_traits_string("hello"));
-   do_test_success("$0\r\n\r\n"sv, custom_traits_string());
+   parse_and_check("+hello\r\n"sv, custom_traits_string("hello"));
+   parse_and_check("$5\r\nhello\r\n"sv, custom_traits_string("hello"));
+   parse_and_check("$0\r\n\r\n"sv, custom_traits_string());
 }
 
 // Empty strings are valid values
 void test_empty()
 {
-   do_test_success("+\r\n"sv, ""s);               // simple string
-   do_test_success("$0\r\n\r\n"sv, ""s);          // blob string
-   do_test_success("=4\r\ntxt:\r\n"sv, "txt:"s);  // verbatim string (only the encoding prefix)
-   do_test_success("$?\r\n;0\r\n"sv, ""s);        // streamed string
+   parse_and_check("+\r\n"sv, ""s);               // simple string
+   parse_and_check("$0\r\n\r\n"sv, ""s);          // blob string
+   parse_and_check("=4\r\ntxt:\r\n"sv, "txt:"s);  // verbatim string (only the encoding prefix)
+   parse_and_check("$?\r\n;0\r\n"sv, ""s);        // streamed string
 }
 
 // Aggregate RESP3 types cause errors

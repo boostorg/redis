@@ -7,6 +7,7 @@
 //
 
 #include <boost/redis/adapter/adapt.hpp>
+#include <boost/redis/adapter/result.hpp>
 #include <boost/redis/error.hpp>
 #include <boost/redis/resp3/parser.hpp>
 #include <boost/redis/response.hpp>
@@ -28,7 +29,7 @@ using namespace boost::redis;
 using namespace std::literals;
 using boost::system::error_code;
 using boost::redis::test::do_test_error;
-using boost::redis::test::do_test_success;
+using boost::redis::test::parse_and_check;
 
 namespace {
 
@@ -36,112 +37,112 @@ void test_success()
 {
    // Fixed-width types
    // int8_t
-   do_test_success(":42\r\n"sv, std::int8_t(42));
-   do_test_success(":-42\r\n"sv, std::int8_t(-42));
-   do_test_success(":0\r\n"sv, std::int8_t(0));
-   do_test_success(":-128\r\n"sv, (std::numeric_limits<std::int8_t>::min)());
-   do_test_success(":127\r\n"sv, (std::numeric_limits<std::int8_t>::max)());
+   parse_and_check(":42\r\n"sv, std::int8_t(42));
+   parse_and_check(":-42\r\n"sv, std::int8_t(-42));
+   parse_and_check(":0\r\n"sv, std::int8_t(0));
+   parse_and_check(":-128\r\n"sv, (std::numeric_limits<std::int8_t>::min)());
+   parse_and_check(":127\r\n"sv, (std::numeric_limits<std::int8_t>::max)());
 
    // int16_t
-   do_test_success(":1234\r\n"sv, std::int16_t(1234));
-   do_test_success(":-1234\r\n"sv, std::int16_t(-1234));
-   do_test_success(":0\r\n"sv, std::int16_t(0));
-   do_test_success(":-32768\r\n"sv, (std::numeric_limits<std::int16_t>::min)());
-   do_test_success(":32767\r\n"sv, (std::numeric_limits<std::int16_t>::max)());
+   parse_and_check(":1234\r\n"sv, std::int16_t(1234));
+   parse_and_check(":-1234\r\n"sv, std::int16_t(-1234));
+   parse_and_check(":0\r\n"sv, std::int16_t(0));
+   parse_and_check(":-32768\r\n"sv, (std::numeric_limits<std::int16_t>::min)());
+   parse_and_check(":32767\r\n"sv, (std::numeric_limits<std::int16_t>::max)());
 
    // int32_t
-   do_test_success(":123456\r\n"sv, std::int32_t(123456));
-   do_test_success(":-123456\r\n"sv, std::int32_t(-123456));
-   do_test_success(":0\r\n"sv, std::int32_t(0));
-   do_test_success(":-2147483648\r\n"sv, (std::numeric_limits<std::int32_t>::min)());
-   do_test_success(":2147483647\r\n"sv, (std::numeric_limits<std::int32_t>::max)());
+   parse_and_check(":123456\r\n"sv, std::int32_t(123456));
+   parse_and_check(":-123456\r\n"sv, std::int32_t(-123456));
+   parse_and_check(":0\r\n"sv, std::int32_t(0));
+   parse_and_check(":-2147483648\r\n"sv, (std::numeric_limits<std::int32_t>::min)());
+   parse_and_check(":2147483647\r\n"sv, (std::numeric_limits<std::int32_t>::max)());
 
    // int64_t
-   do_test_success(":12345678901\r\n"sv, std::int64_t(12345678901));
-   do_test_success(":-12345678901\r\n"sv, std::int64_t(-12345678901));
-   do_test_success(":0\r\n"sv, std::int64_t(0));
-   do_test_success(":-9223372036854775808\r\n"sv, (std::numeric_limits<std::int64_t>::min)());
-   do_test_success(":9223372036854775807\r\n"sv, (std::numeric_limits<std::int64_t>::max)());
+   parse_and_check(":12345678901\r\n"sv, std::int64_t(12345678901));
+   parse_and_check(":-12345678901\r\n"sv, std::int64_t(-12345678901));
+   parse_and_check(":0\r\n"sv, std::int64_t(0));
+   parse_and_check(":-9223372036854775808\r\n"sv, (std::numeric_limits<std::int64_t>::min)());
+   parse_and_check(":9223372036854775807\r\n"sv, (std::numeric_limits<std::int64_t>::max)());
 
    // uint8_t
-   do_test_success(":42\r\n"sv, std::uint8_t(42));
-   do_test_success(":0\r\n"sv, std::uint8_t(0));
-   do_test_success(":255\r\n"sv, (std::numeric_limits<std::uint8_t>::max)());
+   parse_and_check(":42\r\n"sv, std::uint8_t(42));
+   parse_and_check(":0\r\n"sv, std::uint8_t(0));
+   parse_and_check(":255\r\n"sv, (std::numeric_limits<std::uint8_t>::max)());
 
    // uint16_t
-   do_test_success(":1234\r\n"sv, std::uint16_t(1234));
-   do_test_success(":0\r\n"sv, std::uint16_t(0));
-   do_test_success(":65535\r\n"sv, (std::numeric_limits<std::uint16_t>::max)());
+   parse_and_check(":1234\r\n"sv, std::uint16_t(1234));
+   parse_and_check(":0\r\n"sv, std::uint16_t(0));
+   parse_and_check(":65535\r\n"sv, (std::numeric_limits<std::uint16_t>::max)());
 
    // uint32_t
-   do_test_success(":123456\r\n"sv, std::uint32_t(123456));
-   do_test_success(":0\r\n"sv, std::uint32_t(0));
-   do_test_success(":4294967295\r\n"sv, (std::numeric_limits<std::uint32_t>::max)());
+   parse_and_check(":123456\r\n"sv, std::uint32_t(123456));
+   parse_and_check(":0\r\n"sv, std::uint32_t(0));
+   parse_and_check(":4294967295\r\n"sv, (std::numeric_limits<std::uint32_t>::max)());
 
    // uint64_t
-   do_test_success(":12345678901\r\n"sv, std::uint64_t(12345678901u));
-   do_test_success(":0\r\n"sv, std::uint64_t(0));
-   do_test_success(":18446744073709551615\r\n"sv, (std::numeric_limits<std::uint64_t>::max)());
+   parse_and_check(":12345678901\r\n"sv, std::uint64_t(12345678901u));
+   parse_and_check(":0\r\n"sv, std::uint64_t(0));
+   parse_and_check(":18446744073709551615\r\n"sv, (std::numeric_limits<std::uint64_t>::max)());
 
    // We skip min/max tests because these types don't have a specified width
    // signed char
-   do_test_success(":42\r\n"sv, static_cast<signed char>(42));
-   do_test_success(":-42\r\n"sv, static_cast<signed char>(-42));
-   do_test_success(":0\r\n"sv, static_cast<signed char>(0));
+   parse_and_check(":42\r\n"sv, static_cast<signed char>(42));
+   parse_and_check(":-42\r\n"sv, static_cast<signed char>(-42));
+   parse_and_check(":0\r\n"sv, static_cast<signed char>(0));
 
    // unsigned char
-   do_test_success(":42\r\n"sv, static_cast<unsigned char>(42));
-   do_test_success(":0\r\n"sv, static_cast<unsigned char>(0));
+   parse_and_check(":42\r\n"sv, static_cast<unsigned char>(42));
+   parse_and_check(":0\r\n"sv, static_cast<unsigned char>(0));
 
    // short
-   do_test_success(":1234\r\n"sv, static_cast<short>(1234));
-   do_test_success(":-1234\r\n"sv, static_cast<short>(-1234));
-   do_test_success(":0\r\n"sv, static_cast<short>(0));
+   parse_and_check(":1234\r\n"sv, static_cast<short>(1234));
+   parse_and_check(":-1234\r\n"sv, static_cast<short>(-1234));
+   parse_and_check(":0\r\n"sv, static_cast<short>(0));
 
    // unsigned short
-   do_test_success(":1234\r\n"sv, static_cast<unsigned short>(1234));
-   do_test_success(":0\r\n"sv, static_cast<unsigned short>(0));
+   parse_and_check(":1234\r\n"sv, static_cast<unsigned short>(1234));
+   parse_and_check(":0\r\n"sv, static_cast<unsigned short>(0));
 
    // int
-   do_test_success(":1234\r\n"sv, 1234);
-   do_test_success(":-1234\r\n"sv, -1234);
-   do_test_success(":0\r\n"sv, 0);
+   parse_and_check(":1234\r\n"sv, 1234);
+   parse_and_check(":-1234\r\n"sv, -1234);
+   parse_and_check(":0\r\n"sv, 0);
 
    // unsigned int
-   do_test_success(":1234\r\n"sv, 1234u);
-   do_test_success(":0\r\n"sv, 0u);
+   parse_and_check(":1234\r\n"sv, 1234u);
+   parse_and_check(":0\r\n"sv, 0u);
 
    // long
-   do_test_success(":1234\r\n"sv, 1234l);
-   do_test_success(":-1234\r\n"sv, -1234l);
-   do_test_success(":0\r\n"sv, 0l);
+   parse_and_check(":1234\r\n"sv, 1234l);
+   parse_and_check(":-1234\r\n"sv, -1234l);
+   parse_and_check(":0\r\n"sv, 0l);
 
    // unsigned long
-   do_test_success(":1234\r\n"sv, 1234ul);
-   do_test_success(":0\r\n"sv, 0ul);
+   parse_and_check(":1234\r\n"sv, 1234ul);
+   parse_and_check(":0\r\n"sv, 0ul);
 
    // long long
-   do_test_success(":1234\r\n"sv, 1234ll);
-   do_test_success(":-1234\r\n"sv, -1234ll);
-   do_test_success(":0\r\n"sv, 0ll);
+   parse_and_check(":1234\r\n"sv, 1234ll);
+   parse_and_check(":-1234\r\n"sv, -1234ll);
+   parse_and_check(":0\r\n"sv, 0ll);
 
    // unsigned long long
-   do_test_success(":1234\r\n"sv, 1234ull);
-   do_test_success(":0\r\n"sv, 0ull);
+   parse_and_check(":1234\r\n"sv, 1234ull);
+   parse_and_check(":0\r\n"sv, 0ull);
 
    // The RESP3 spec allows an explicit leading '+'
    // TODO: fix this bug
-   // do_test_success(":+42\r\n"sv, 42);
-   // do_test_success(":+42\r\n"sv, 42u);
+   // parse_and_check(":+42\r\n"sv, 42);
+   // parse_and_check(":+42\r\n"sv, 42u);
 }
 
 // We allow conversions to integers from other RESP3 types.
 // GET returns RESP3 strings, but users store integers there, so this must work.
 void test_other_resp3_types()
 {
-   do_test_success("$4\r\n1234\r\n"sv, 1234);  // bulk string
-   do_test_success("(1234\r\n"sv, 1234);       // big number
-   do_test_success("+1234\r\n"sv, 1234);       // simple string
+   parse_and_check("$4\r\n1234\r\n"sv, 1234);  // bulk string
+   parse_and_check("(1234\r\n"sv, 1234);       // big number
+   parse_and_check("+1234\r\n"sv, 1234);       // simple string
    // TODO: should streamed strings work?
 }
 

@@ -26,28 +26,28 @@ using namespace boost::redis;
 using namespace std::literals;
 using boost::system::error_code;
 using boost::redis::test::do_test_error;
-using boost::redis::test::do_test_success;
+using boost::redis::test::parse_and_check;
 
 namespace {
 
 void test_success()
 {
-   do_test_success("#t\r\n"sv, true);
-   do_test_success("#f\r\n"sv, false);
+   parse_and_check("#t\r\n"sv, true);
+   parse_and_check("#f\r\n"sv, false);
 }
 
 // We probably shouldn't accept this, but we do for compatibility
 void test_other_resp3_types()
 {
-   do_test_success("+t\r\n"sv, true);
-   do_test_success("+f\r\n"sv, false);
+   parse_and_check("+t\r\n"sv, true);
+   parse_and_check("+f\r\n"sv, false);
 
-   do_test_success("$1\r\nt\r\n"sv, true);
-   do_test_success("$1\r\nf\r\n"sv, false);
+   parse_and_check("$1\r\nt\r\n"sv, true);
+   parse_and_check("$1\r\nf\r\n"sv, false);
 
    // We check only the first character, so these work
-   do_test_success("+true\r\n"sv, true);
-   do_test_success("+false\r\n"sv, false);
+   parse_and_check("+true\r\n"sv, true);
+   parse_and_check("+false\r\n"sv, false);
 
    // TODO: should streamed strings work?
 }

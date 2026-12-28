@@ -29,7 +29,7 @@ using namespace std::literals;
 using boost::redis::test::custom_error;
 using boost::redis::test::custom_value;
 using boost::redis::test::do_test_error;
-using boost::redis::test::do_test_success;
+using boost::redis::test::parse_and_check;
 
 // User-defined types can be used with the adapters by defining
 // boost_redis_from_bulk, found via ADL.
@@ -44,16 +44,16 @@ void test_success()
 {
    using resp3::type;
 
-   do_test_success<custom_value>("+abc\r\n"sv, {type::simple_string, "abc"});
-   do_test_success<custom_value>("$3\r\nabc\r\n"sv, {type::blob_string, "abc"});
-   do_test_success<custom_value>("$0\r\n\r\n"sv, {type::blob_string, ""});
-   do_test_success<custom_value>(":42\r\n"sv, {type::number, "42"});
-   do_test_success<custom_value>(",4.2\r\n"sv, {type::doublean, "4.2"});
-   do_test_success<custom_value>("#t\r\n"sv, {type::boolean, "t"});
-   do_test_success<custom_value>(
+   parse_and_check<custom_value>("+abc\r\n"sv, {type::simple_string, "abc"});
+   parse_and_check<custom_value>("$3\r\nabc\r\n"sv, {type::blob_string, "abc"});
+   parse_and_check<custom_value>("$0\r\n\r\n"sv, {type::blob_string, ""});
+   parse_and_check<custom_value>(":42\r\n"sv, {type::number, "42"});
+   parse_and_check<custom_value>(",4.2\r\n"sv, {type::doublean, "4.2"});
+   parse_and_check<custom_value>("#t\r\n"sv, {type::boolean, "t"});
+   parse_and_check<custom_value>(
       "(12345678901234567890\r\n"sv,
       {type::big_number, "12345678901234567890"});
-   do_test_success<custom_value>("=7\r\ntxt:abc\r\n"sv, {type::verbatim_string, "txt:abc"});
+   parse_and_check<custom_value>("=7\r\ntxt:abc\r\n"sv, {type::verbatim_string, "txt:abc"});
    // TODO: should streamed strings work?
 }
 

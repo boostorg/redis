@@ -29,58 +29,58 @@ using namespace std::literals;
 using boost::system::error_code;
 using boost::redis::test::do_parse;
 using boost::redis::test::do_test_error;
-using boost::redis::test::do_test_success;
+using boost::redis::test::parse_and_check;
 
 namespace {
 
 void test_success()
 {
    // Regular values
-   do_test_success(",4.2\r\n"sv, 4.2);
-   do_test_success(",-4.2\r\n"sv, -4.2);
-   do_test_success(",42\r\n"sv, 42.0);
-   do_test_success(",-42\r\n"sv, -42.0);
+   parse_and_check(",4.2\r\n"sv, 4.2);
+   parse_and_check(",-4.2\r\n"sv, -4.2);
+   parse_and_check(",42\r\n"sv, 42.0);
+   parse_and_check(",-42\r\n"sv, -42.0);
 
    // The RESP3 spec allows an explicit leading '+'
    // TODO: fix this bug
-   // do_test_success(",+4.2\r\n"sv, 4.2);
-   // do_test_success(",+1.5e10\r\n"sv, 1.5e10);
+   // parse_and_check(",+4.2\r\n"sv, 4.2);
+   // parse_and_check(",+1.5e10\r\n"sv, 1.5e10);
 
    // Zero
-   do_test_success(",0\r\n"sv, 0.0);
-   do_test_success(",0.0\r\n"sv, 0.0);
-   do_test_success(",-0\r\n"sv, 0.0);
-   do_test_success(",-0.0\r\n"sv, 0.0);
+   parse_and_check(",0\r\n"sv, 0.0);
+   parse_and_check(",0.0\r\n"sv, 0.0);
+   parse_and_check(",-0\r\n"sv, 0.0);
+   parse_and_check(",-0.0\r\n"sv, 0.0);
 
    // Exponential
-   do_test_success(",1.5e10\r\n"sv, 1.5e10);
-   do_test_success(",1.5E10\r\n"sv, 1.5e10);
-   do_test_success(",1.5e+10\r\n"sv, 1.5e10);
-   do_test_success(",-1.5e10\r\n"sv, -1.5e10);
+   parse_and_check(",1.5e10\r\n"sv, 1.5e10);
+   parse_and_check(",1.5E10\r\n"sv, 1.5e10);
+   parse_and_check(",1.5e+10\r\n"sv, 1.5e10);
+   parse_and_check(",-1.5e10\r\n"sv, -1.5e10);
 
    // Exponential, negative exponent
-   do_test_success(",1.5e-10\r\n"sv, 1.5e-10);
-   do_test_success(",1.5E-10\r\n"sv, 1.5e-10);
-   do_test_success(",-1.5e-10\r\n"sv, -1.5e-10);
+   parse_and_check(",1.5e-10\r\n"sv, 1.5e-10);
+   parse_and_check(",1.5E-10\r\n"sv, 1.5e-10);
+   parse_and_check(",-1.5e-10\r\n"sv, -1.5e-10);
 
    // Limits
-   do_test_success(",2.2250738585072014e-308\r\n"sv, (std::numeric_limits<double>::min)());
-   do_test_success(",1.7976931348623157e+308\r\n"sv, (std::numeric_limits<double>::max)());
-   do_test_success(",-1.7976931348623157e+308\r\n"sv, std::numeric_limits<double>::lowest());
+   parse_and_check(",2.2250738585072014e-308\r\n"sv, (std::numeric_limits<double>::min)());
+   parse_and_check(",1.7976931348623157e+308\r\n"sv, (std::numeric_limits<double>::max)());
+   parse_and_check(",-1.7976931348623157e+308\r\n"sv, std::numeric_limits<double>::lowest());
 
    // Denormals
-   do_test_success(",4.9406564584124654e-324\r\n"sv, std::numeric_limits<double>::denorm_min());
-   do_test_success(",-4.9406564584124654e-324\r\n"sv, -std::numeric_limits<double>::denorm_min());
-   do_test_success(",1e-310\r\n"sv, 1e-310);
+   parse_and_check(",4.9406564584124654e-324\r\n"sv, std::numeric_limits<double>::denorm_min());
+   parse_and_check(",-4.9406564584124654e-324\r\n"sv, -std::numeric_limits<double>::denorm_min());
+   parse_and_check(",1e-310\r\n"sv, 1e-310);
 
    // Infinity. This is how Redis serializes infinities
-   do_test_success(",inf\r\n"sv, std::numeric_limits<double>::infinity());
-   do_test_success(",-inf\r\n"sv, -std::numeric_limits<double>::infinity());
+   parse_and_check(",inf\r\n"sv, std::numeric_limits<double>::infinity());
+   parse_and_check(",-inf\r\n"sv, -std::numeric_limits<double>::infinity());
 }
 
 void test_nan()
 {
-   // NaN. NaN != NaN, so we can't use do_test_success
+   // NaN. NaN != NaN, so we can't use parse_and_check
    response<double> value;
    BOOST_TEST_EQ(do_parse(",nan\r\n", value), error_code());
    BOOST_TEST(std::isnan(std::get<0>(value).value_or(0.0)));
@@ -90,8 +90,8 @@ void test_nan()
 // GET returns RESP3 strings, but users store floats there, so this must work.
 void test_other_resp3_types()
 {
-   do_test_success("$3\r\n4.2\r\n"sv, 4.2);  // bulk string
-   do_test_success("+4.2\r\n"sv, 4.2);       // simple string
+   parse_and_check("$3\r\n4.2\r\n"sv, 4.2);  // bulk string
+   parse_and_check("+4.2\r\n"sv, 4.2);       // simple string
    // TODO: should streamed strings work?
 }
 

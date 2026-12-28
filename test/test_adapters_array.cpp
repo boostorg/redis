@@ -37,7 +37,7 @@ using boost::system::error_code;
 using boost::redis::test::custom_allocator;
 using boost::redis::test::custom_value;
 using boost::redis::test::do_test_error;
-using boost::redis::test::do_test_success;
+using boost::redis::test::parse_and_check;
 
 // Arrays (and other aggregates) can be received in the following data types:
 // (T is a scalar: ints, double, bool, string, optional<T>...)
@@ -53,20 +53,20 @@ template <template <class...> class Container>
 void test_containers()
 {
    // Scalars. The usual conversions for the element types apply
-   do_test_success("*2\r\n+ab\r\n$2\r\ncd\r\n"sv, Container<std::string>{"ab", "cd"});
-   do_test_success("*2\r\n:1\r\n:2\r\n"sv, Container<int>{1, 2});
-   do_test_success("*2\r\n+1\r\n$1\r\n2\r\n"sv, Container<int>{1, 2});
-   do_test_success("*2\r\n:1\r\n:2\r\n"sv, Container<std::string>{"1", "2"});
-   do_test_success("*2\r\n,1.5\r\n+2.5\r\n"sv, Container<double>{1.5, 2.5});
+   parse_and_check("*2\r\n+ab\r\n$2\r\ncd\r\n"sv, Container<std::string>{"ab", "cd"});
+   parse_and_check("*2\r\n:1\r\n:2\r\n"sv, Container<int>{1, 2});
+   parse_and_check("*2\r\n+1\r\n$1\r\n2\r\n"sv, Container<int>{1, 2});
+   parse_and_check("*2\r\n:1\r\n:2\r\n"sv, Container<std::string>{"1", "2"});
+   parse_and_check("*2\r\n,1.5\r\n+2.5\r\n"sv, Container<double>{1.5, 2.5});
 
    // Optionals (https://github.com/boostorg/redis/issues/233)
-   do_test_success("*3\r\n:1\r\n_\r\n:3\r\n"sv, Container<std::optional<int>>{1, std::nullopt, 3});
-   do_test_success(
+   parse_and_check("*3\r\n:1\r\n_\r\n:3\r\n"sv, Container<std::optional<int>>{1, std::nullopt, 3});
+   parse_and_check(
       "*2\r\n_\r\n+ab\r\n"sv,
       Container<std::optional<std::string>>{std::nullopt, "ab"});
 
    // Custom type (boost_redis_from_bulk)
-   do_test_success(
+   parse_and_check(
       "*2\r\n+magic\r\n+other\r\n"sv,
       Container<custom_value>{
          custom_value{resp3::type::simple_string, "magic"},
@@ -74,33 +74,33 @@ void test_containers()
    });
 
    // TODO: optional here should work
-   // do_test_success(
+   // parse_and_check(
    //    "*2\r\n+magic\r\n_\r\n"sv,
    //    Container<std::optional<custom_value>>{
    //       custom_value{resp3::type::simple_string, "magic"},
    //       std::nullopt});
 
    // Empty values
-   do_test_success("*0\r\n"sv, Container<std::string>{});
-   do_test_success("*0\r\n"sv, Container<int>{});
+   parse_and_check("*0\r\n"sv, Container<std::string>{});
+   parse_and_check("*0\r\n"sv, Container<int>{});
 
    // Duplicates are kept, in the order they were received
-   do_test_success("*3\r\n+ab\r\n+ab\r\n+cd\r\n"sv, Container<std::string>{"ab", "ab", "cd"});
+   parse_and_check("*3\r\n+ab\r\n+ab\r\n+cd\r\n"sv, Container<std::string>{"ab", "ab", "cd"});
 
    // Custom allocators
-   do_test_success("*2\r\n:1\r\n:2\r\n"sv, Container<int, custom_allocator<int>>{1, 2});
-   do_test_success(
+   parse_and_check("*2\r\n:1\r\n:2\r\n"sv, Container<int, custom_allocator<int>>{1, 2});
+   parse_and_check(
       "*2\r\n+ab\r\n+cd\r\n"sv,
       Container<std::string, custom_allocator<std::string>>{"ab", "cd"});
 
    // Other aggregate RESP3 types are compatible.
    // Maps and attributes are flattened (key, value, key, value...)
-   do_test_success("~2\r\n+ab\r\n+cd\r\n"sv, Container<std::string>{"ab", "cd"});  // set
-   do_test_success(">2\r\n+ab\r\n+cd\r\n"sv, Container<std::string>{"ab", "cd"});  // push
-   do_test_success(
+   parse_and_check("~2\r\n+ab\r\n+cd\r\n"sv, Container<std::string>{"ab", "cd"});  // set
+   parse_and_check(">2\r\n+ab\r\n+cd\r\n"sv, Container<std::string>{"ab", "cd"});  // push
+   parse_and_check(
       "%2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv,
       Container<std::string>{"ab", "cd", "ef", "gh"});  // map
-   do_test_success(
+   parse_and_check(
       "|2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv,
       Container<std::string>{"ab", "cd", "ef", "gh"});  // attribute
 }
@@ -110,35 +110,35 @@ void test_bool()
 {
    constexpr auto input = "*2\r\n#t\r\n#f\r\n"sv;
 
-   do_test_success(input, std::list<bool>{true, false});
-   do_test_success(input, std::deque<bool>{true, false});
+   parse_and_check(input, std::list<bool>{true, false});
+   parse_and_check(input, std::deque<bool>{true, false});
 
    // TODO: std::vector<bool> should work. It doesn't compile today because
    // vector_impl passes result.back() (a proxy object) to boost_redis_from_bulk
-   // do_test_success(input, std::vector<bool>{true, false});
+   // parse_and_check(input, std::vector<bool>{true, false});
 }
 
 // std::array behaves like the other containers, but its size must match the input
 void test_array()
 {
    // Scalars. The usual conversions for the element types apply
-   do_test_success("*2\r\n+ab\r\n$2\r\ncd\r\n"sv, std::array<std::string, 2>{"ab", "cd"});
-   do_test_success("*2\r\n:1\r\n:2\r\n"sv, std::array<int, 2>{1, 2});
-   do_test_success("*2\r\n+1\r\n$1\r\n2\r\n"sv, std::array<int, 2>{1, 2});
-   do_test_success("*2\r\n:1\r\n:2\r\n"sv, std::array<std::string, 2>{"1", "2"});
-   do_test_success("*2\r\n,1.5\r\n+2.5\r\n"sv, std::array<double, 2>{1.5, 2.5});
-   do_test_success("*2\r\n#t\r\n#f\r\n"sv, std::array<bool, 2>{true, false});
+   parse_and_check("*2\r\n+ab\r\n$2\r\ncd\r\n"sv, std::array<std::string, 2>{"ab", "cd"});
+   parse_and_check("*2\r\n:1\r\n:2\r\n"sv, std::array<int, 2>{1, 2});
+   parse_and_check("*2\r\n+1\r\n$1\r\n2\r\n"sv, std::array<int, 2>{1, 2});
+   parse_and_check("*2\r\n:1\r\n:2\r\n"sv, std::array<std::string, 2>{"1", "2"});
+   parse_and_check("*2\r\n,1.5\r\n+2.5\r\n"sv, std::array<double, 2>{1.5, 2.5});
+   parse_and_check("*2\r\n#t\r\n#f\r\n"sv, std::array<bool, 2>{true, false});
 
    // Optionals
-   do_test_success(
+   parse_and_check(
       "*3\r\n:1\r\n_\r\n:3\r\n"sv,
       std::array<std::optional<int>, 3>{1, std::nullopt, 3});
-   do_test_success(
+   parse_and_check(
       "*2\r\n_\r\n+ab\r\n"sv,
       std::array<std::optional<std::string>, 2>{std::nullopt, "ab"});
 
    // Custom type (boost_redis_from_bulk)
-   do_test_success(
+   parse_and_check(
       "*2\r\n+magic\r\n+other\r\n"sv,
       std::array<custom_value, 2>{
          custom_value{resp3::type::simple_string, "magic"},
@@ -146,26 +146,26 @@ void test_array()
    });
 
    // TODO: optional here should work
-   // do_test_success(
+   // parse_and_check(
    //    "*2\r\n+magic\r\n_\r\n"sv,
    //    std::array<std::optional<custom_value>, 2>{
    //       custom_value{resp3::type::simple_string, "magic"},
    //       std::nullopt});
 
    // Empty values
-   do_test_success("*0\r\n"sv, std::array<std::string, 0>{});
+   parse_and_check("*0\r\n"sv, std::array<std::string, 0>{});
 
    // Duplicates
-   do_test_success("*3\r\n+ab\r\n+ab\r\n+cd\r\n"sv, std::array<std::string, 3>{"ab", "ab", "cd"});
+   parse_and_check("*3\r\n+ab\r\n+ab\r\n+cd\r\n"sv, std::array<std::string, 3>{"ab", "ab", "cd"});
 
    // Other aggregate RESP3 types are compatible.
    // Maps and attributes are flattened (key, value, key, value...)
-   do_test_success("~2\r\n+ab\r\n+cd\r\n"sv, std::array<std::string, 2>{"ab", "cd"});  // set
-   do_test_success(">2\r\n+ab\r\n+cd\r\n"sv, std::array<std::string, 2>{"ab", "cd"});  // push
-   do_test_success(
+   parse_and_check("~2\r\n+ab\r\n+cd\r\n"sv, std::array<std::string, 2>{"ab", "cd"});  // set
+   parse_and_check(">2\r\n+ab\r\n+cd\r\n"sv, std::array<std::string, 2>{"ab", "cd"});  // push
+   parse_and_check(
       "%2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv,
       std::array<std::string, 4>{"ab", "cd", "ef", "gh"});  // map
-   do_test_success(
+   parse_and_check(
       "|2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv,
       std::array<std::string, 4>{"ab", "cd", "ef", "gh"});  // attribute
 }
