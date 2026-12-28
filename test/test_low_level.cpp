@@ -6,36 +6,23 @@
 
 // clang-format off
 
-#include <boost/redis/adapter/adapt.hpp>
-#include <boost/redis/request.hpp>
-#include <boost/redis/resp3/parser.hpp>
+#include <boost/redis/error.hpp>
+#include <boost/redis/resp3/type.hpp>
 #include <boost/redis/response.hpp>
 
 #include <boost/core/lightweight_test.hpp>
+#include <boost/system/error_code.hpp>
 
-#include <map>
-#include <optional>
 #include <sstream>
-
-// TODO: Test with empty strings.
+#include <string>
 
 namespace {
 
-namespace redis = boost::redis;
 namespace resp3 = boost::redis::resp3;
 using boost::system::error_code;
-using boost::redis::request;
-using boost::redis::response;
 using boost::redis::generic_response;
-using boost::redis::adapter::result;
-using boost::redis::resp3::parser;
-using boost::redis::resp3::parse;
 using boost::redis::consume_one;
 using boost::redis::error;
-
-using boost::redis::adapter::adapt2;
-
-// clang-format off
 
 // TODO: Test a streamed string that is not finished with a string of
 // size 0 but other command comes in.
@@ -55,18 +42,7 @@ generic_response const push_e1a
    , {resp3::type::simple_string, 0UL, 1UL, "some message"}
   }};
 
-generic_response const set_expected1a
-   {{{resp3::type::set,            6UL, 0UL, {}}
-   , {resp3::type::simple_string,  0UL, 1UL, {"orange"}}
-   , {resp3::type::simple_string,  0UL, 1UL, {"apple"}}
-   , {resp3::type::simple_string,  0UL, 1UL, {"one"}}
-   , {resp3::type::simple_string,  0UL, 1UL, {"two"}}
-   , {resp3::type::simple_string,  0UL, 1UL, {"three"}}
-   , {resp3::type::simple_string,  0UL, 1UL, {"orange"}}
-  }};
-
 //-----------------------------------------------------------------------------------
-
 
 std::string get_type_as_str(boost::redis::resp3::type t)
 {
@@ -120,19 +96,6 @@ void test_type_convert()
    CHECK_CASE(blob_string);
    CHECK_CASE(streamed_string_part);
 #undef CHECK_CASE
-}
-
-// TODO: This was an experiment, I will resume implementing this
-// later.
-void test_adapter_as()
-{
-   result<std::set<std::string>> set;
-   auto adapter = adapt2(set);
-
-   for (auto const& e : set_expected1a.value()) {
-      error_code ec;
-      adapter.on_node(e, ec);
-   }
 }
 
 void test_cancel_one_1()
@@ -196,7 +159,6 @@ int main()
 {
    test_type_string();
    test_type_convert();
-   test_adapter_as();
    test_cancel_one_1();
    test_cancel_one_empty();
    test_cancel_one_has_error();
