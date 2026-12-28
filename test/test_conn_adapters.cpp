@@ -144,7 +144,7 @@ void test_aggregates()
    exec_request(req, resp);
 
    BOOST_TEST_EQ(std::get<5>(resp), result<std::vector<std::string>>({"a", "b", "c"}));
-   BOOST_TEST_EQ(std::get<6>(resp), result<std::set<std::string>>({"x", "y"}));
+   BOOST_TEST_EQ(std::get<6>(resp), result<std::set<std::string>>(std::set<std::string>{"x", "y"}));
    BOOST_TEST_EQ(
       std::get<7>(resp),
       (result<std::map<std::string, std::string>>({
@@ -192,7 +192,7 @@ void test_transaction()
    BOOST_TEST_EQ(c2, result<int>(15));
    BOOST_TEST(c3.has_value());
    BOOST_TEST_EQ(c4, result<int>(2));
-   BOOST_TEST_EQ(c5, result<std::vector<std::string>>({"a", "b"}));
+   BOOST_TEST_EQ(c5, result<std::vector<std::string>>(std::vector<std::string>{"a", "b"}));
 }
 
 // Generic responses store the nodes for all the commands in the request
