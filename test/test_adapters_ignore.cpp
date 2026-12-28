@@ -9,6 +9,7 @@
 #include <boost/redis/error.hpp>
 #include <boost/redis/ignore.hpp>
 #include <boost/redis/resp3/parser.hpp>
+#include <boost/redis/response.hpp>
 
 #include <boost/assert/source_location.hpp>
 #include <boost/core/lightweight_test.hpp>
@@ -25,9 +26,9 @@ using boost::redis::resp3::parser;
 using boost::system::error_code;
 using boost::redis::adapter::result;
 
-// ignore_t and result<ignore_t> discard any response, but report errors and NULLs
-// via the error code. result<ignore_t> doesn't set the result on error (probably
-// to make the interaction with response<X, ignore_t> easier).
+// ignore_t, result<ignore_t> and response<ignore_t> discard any response, but report
+// errors and NULLs via the error code. result<ignore_t> and response<ignore_t> don't
+// set the result on error (probably to make the interaction with response<X, ignore_t> easier).
 
 namespace {
 
@@ -59,6 +60,11 @@ void do_test_success(std::string_view input, boost::source_location loc = BOOST_
    ok &= BOOST_TEST_EQ(do_parse(input, res), error_code());
    ok &= BOOST_TEST(res.has_value());
 
+   // response<ignore_t>
+   response<ignore_t> resp;
+   ok &= BOOST_TEST_EQ(do_parse(input, resp), error_code());
+   ok &= BOOST_TEST(std::get<0>(resp).has_value());
+
    if (!ok)
       std::cerr << "  Called from " << loc << std::endl;
 }
@@ -79,6 +85,11 @@ void do_test_error(
    result<ignore_t> res;
    ok &= BOOST_TEST_EQ(do_parse(input, res), expected);
    ok &= BOOST_TEST(res.has_value());
+
+   // response<ignore_t>. Same as result<ignore_t>
+   response<ignore_t> resp;
+   ok &= BOOST_TEST_EQ(do_parse(input, resp), expected);
+   ok &= BOOST_TEST(std::get<0>(resp).has_value());
 
    if (!ok)
       std::cerr << "  Called from " << loc << std::endl;
