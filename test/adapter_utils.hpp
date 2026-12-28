@@ -126,8 +126,6 @@ inline void boost_redis_from_bulk(
 }
 
 // A minimal allocator, to check that containers with custom allocators are supported.
-// Doesn't inherit from std::allocator<T> on purpose: in C++17, std::allocator<T>::rebind
-// would be inherited, causing rebinds to yield std::allocator<U> rather than custom_allocator<U>.
 template <class T>
 struct custom_allocator {
    using value_type = T;
@@ -146,7 +144,6 @@ struct custom_allocator {
 
 // Custom hash and equality functions, to check that unordered containers using them are supported
 struct custom_hash : std::hash<int> { };
-
 struct custom_equal : std::equal_to<> { };
 
 }  // namespace boost::redis::test
