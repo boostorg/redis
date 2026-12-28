@@ -75,6 +75,8 @@ void test_other_resp3_types()
    // We check only the first character, so these work
    do_test_success("+true\r\n"sv, true);
    do_test_success("+false\r\n"sv, false);
+
+   // TODO: should streamed strings work?
 }
 
 void do_test_error(

@@ -113,6 +113,7 @@ void test_success()
    do_test_success("#t\r\n"sv, {type::boolean, "t"});
    do_test_success("(12345678901234567890\r\n"sv, {type::big_number, "12345678901234567890"});
    do_test_success("=7\r\ntxt:abc\r\n"sv, {type::verbatim_string, "txt:abc"});
+   // TODO: should streamed strings work?
 }
 
 // Errors reported by boost_redis_from_bulk are propagated

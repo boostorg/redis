@@ -118,6 +118,7 @@ void test_other_resp3_types()
 {
    do_test_success("$3\r\n4.2\r\n"sv, 4.2);  // bulk string
    do_test_success("+4.2\r\n"sv, 4.2);       // simple string
+   // TODO: should streamed strings work?
 }
 
 void do_test_error(

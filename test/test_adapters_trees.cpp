@@ -331,6 +331,29 @@ void test_null()
    });
 }
 
+// Streamed strings are stored as the streamed_string node followed by all the parts.
+// Note that the streamed_string node has depth 1, even when it's at the top level.
+void test_streamed_string()
+{
+   do_test_success(
+      "$?\r\n;4\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"sv,
+      {
+         {type::streamed_string,      0u, 1u, ""     },
+         {type::streamed_string_part, 0u, 1u, "Hell" },
+         {type::streamed_string_part, 0u, 1u, "o wor"},
+         {type::streamed_string_part, 0u, 1u, "d"    },
+         {type::streamed_string_part, 0u, 1u, ""     },
+   });
+
+   // Empty
+   do_test_success(
+      "$?\r\n;0\r\n"sv,
+      {
+         {type::streamed_string,      0u, 1u, ""},
+         {type::streamed_string_part, 0u, 1u, ""},
+   });
+}
+
 // Top-level errors
 void test_error_simple()
 {
@@ -541,6 +564,7 @@ int main()
    test_success_simple();
    test_success_aggregate();
    test_null();
+   test_streamed_string();
    test_error_simple();
    test_error_nested();
    test_several_messages();

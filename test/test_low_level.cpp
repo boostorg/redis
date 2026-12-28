@@ -114,9 +114,6 @@ generic_response streamed_string_e1
 , {boost::redis::resp3::type::streamed_string_part, 0, 1, ""}
 }};
 
-generic_response streamed_string_e2
-{{{resp3::type::streamed_string, 0UL, 1UL, {}}, {resp3::type::streamed_string_part, 0UL, 1UL, {}} }};
-
 generic_response const push_e1a
   {{ {resp3::type::push,          4UL, 0UL, {}}
    , {resp3::type::simple_string, 0UL, 1UL, "pubsub"}
@@ -142,15 +139,10 @@ tuple8_type const map_e1f
 , std::string{"key3"}, std::string{"value3"}
 };
 
-#define S02a  "$?\r\n;0\r\n"
-#define S02b  "$?\r\n;4\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"
 #define S03b  "%4\r\n$4\r\nkey1\r\n$6\r\nvalue1\r\n$4\r\nkey2\r\n$6\r\nvalue2\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n"
 #define S04f  "*1\r\n*1\r\n$2\r\nab\r\n"
 
 #define NUMBER_TEST_CONDITIONS(test) \
-   test(make_expected(S02a, streamed_string_e2)); \
-   test(make_expected(S02b, result<int>{}, boost::redis::error::not_a_number)); \
-   test(make_expected(S02b, streamed_string_e1)); \
    test(make_expected(S03b, map_e1f));\
    test(make_expected(S04f, array_type2{}, boost::redis::error::nested_aggregate_not_supported));
 

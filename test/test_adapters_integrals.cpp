@@ -169,6 +169,7 @@ void test_other_resp3_types()
    do_test_success("$4\r\n1234\r\n"sv, 1234);  // bulk string
    do_test_success("(1234\r\n"sv, 1234);       // big number
    do_test_success("+1234\r\n"sv, 1234);       // simple string
+   // TODO: should streamed strings work?
 }
 
 template <class T>
@@ -324,6 +325,9 @@ void test_bad_number()
    do_test_error<int>(":++42\r\n"sv, error::not_a_number);
    do_test_error<int>(":+-42\r\n"sv, error::not_a_number);
    do_test_error<int>("$0\r\n\r\n"sv, error::not_a_number);
+   do_test_error<int>(
+      "$?\r\n;4\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"sv,
+      error::not_a_number);
 }
 
 }  // namespace
