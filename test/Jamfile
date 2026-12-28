@@ -107,6 +107,7 @@ local tests =
     test_adapters_ignore
     test_adapters_trees
     test_adapters_node
+    test_adapters_response
 ;
 
 # Build and run the tests
