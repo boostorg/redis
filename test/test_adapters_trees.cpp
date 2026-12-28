@@ -21,7 +21,11 @@
 #include "print_node.hpp"
 #include "sansio_utils.hpp"
 
+#include <cstddef>
 #include <iostream>
+#include <iterator>
+#include <memory>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <vector>
@@ -468,6 +472,66 @@ void test_several_messages()
    }
 }
 
+// --- basic_tree with custom String and Allocator parameters ---
+// TODO: this is supposed to work but it doesn't. Recover this when it does.
+// template <class T>
+// struct custom_allocator {
+//    using value_type = T;
+
+//    custom_allocator() = default;
+//    template <class U>
+//    custom_allocator(custom_allocator<U> const&) noexcept
+//    { }
+
+//    T* allocate(std::size_t n) { return std::allocator<T>{}.allocate(n); }
+//    void deallocate(T* p, std::size_t n) noexcept { std::allocator<T>{}.deallocate(p, n); }
+
+//    friend bool operator==(custom_allocator, custom_allocator) noexcept { return true; }
+//    friend bool operator!=(custom_allocator, custom_allocator) noexcept { return false; }
+// };
+
+// using custom_string = std::basic_string<char, std::char_traits<char>, custom_allocator<char>>;
+
+// template <class String>
+// using custom_tree = resp3::basic_tree<String, custom_allocator<resp3::basic_node<String>>>;
+
+// // Smoke test: TreeType is a basic_tree with non-default template parameters.
+// // Checks that TreeType, result<TreeType> and response<TreeType> work.
+// template <class TreeType>
+// void test_basic_tree_smoke()
+// {
+//    constexpr std::string_view input = "*2\r\n+abc\r\n:42\r\n";
+//    constexpr node_view expected[] = {
+//       {type::array,         2u, 0u, ""   },
+//       {type::simple_string, 0u, 1u, "abc"},
+//       {type::number,        0u, 1u, "42" },
+//    };
+
+//    // Plain tree
+//    {
+//       TreeType t;
+//       BOOST_TEST_EQ(do_parse(input, t), error_code());
+//       BOOST_TEST_ALL_EQ(t.begin(), t.end(), std::begin(expected), std::end(expected));
+//    }
+
+//    // result<tree>
+//    {
+//       result<TreeType> t;
+//       BOOST_TEST_EQ(do_parse(input, t), error_code());
+//       if (BOOST_TEST(t.has_value()))
+//          BOOST_TEST_ALL_EQ(t->begin(), t->end(), std::begin(expected), std::end(expected));
+//    }
+
+//    // response<tree>
+//    {
+//       response<TreeType> resp;
+//       BOOST_TEST_EQ(do_parse(input, resp), error_code());
+//       const auto& [t] = resp;
+//       if (BOOST_TEST(t.has_value()))
+//          BOOST_TEST_ALL_EQ(t->begin(), t->end(), std::begin(expected), std::end(expected));
+//    }
+// }
+
 }  // namespace
 
 int main()
@@ -478,6 +542,9 @@ int main()
    test_error_simple();
    test_error_nested();
    test_several_messages();
+   // test_basic_tree_smoke<resp3::basic_tree<custom_string>>();
+   // test_basic_tree_smoke<custom_tree<std::string>>();
+   // test_basic_tree_smoke<custom_tree<custom_string>>();
 
    return boost::report_errors();
 }
