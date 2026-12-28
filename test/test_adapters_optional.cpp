@@ -115,7 +115,10 @@ void test_success()
       std::vector<std::optional<int>>{1, std::nullopt});
    do_test_optional_success<std::vector<custom_value>>(
       "*2\r\n+magic\r\n+other\r\n"sv,
-      std::vector<custom_value>{custom_value{true}, custom_value{false}});
+      std::vector<custom_value>{
+         custom_value{resp3::type::simple_string, "magic"},
+         custom_value{resp3::type::simple_string, "other"}
+   });
 
    // An empty container is not a NULL
    do_test_optional_success<std::vector<int>>("*0\r\n"sv, std::vector<int>{});
@@ -123,8 +126,12 @@ void test_success()
    do_test_optional_success<std::map<std::string, int>>("%0\r\n"sv, std::map<std::string, int>{});
 
    // custom types
-   do_test_optional_success<custom_value>("+magic\r\n"sv, custom_value{true});
-   do_test_optional_success<custom_value>("+other\r\n"sv, custom_value{false});
+   do_test_optional_success<custom_value>(
+      "+magic\r\n"sv,
+      custom_value{resp3::type::simple_string, "magic"});
+   do_test_optional_success<custom_value>(
+      "+other\r\n"sv,
+      custom_value{resp3::type::simple_string, "other"});
    do_test_optional_success<custom_value>("_\r\n"sv, std::nullopt);
 }
 

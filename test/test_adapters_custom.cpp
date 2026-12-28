@@ -26,42 +26,18 @@
 
 using namespace boost::redis;
 using namespace std::literals;
-using boost::system::error_code;
+using boost::redis::test::custom_error;
+using boost::redis::test::custom_value;
 using boost::redis::test::do_test_error;
 using boost::redis::test::do_test_success;
 
 // User-defined types can be used with the adapters by defining
 // boost_redis_from_bulk, found via ADL.
 
+// custom_value (defined in adapter_utils.hpp) records the node
+// it was parsed from, and fails with custom_error if the value is "error"
+
 namespace {
-
-// Records the node it was parsed from, to check what boost_redis_from_bulk gets passed
-struct custom_value {
-   resp3::type data_type{resp3::type::invalid};
-   std::string value;
-
-   friend bool operator==(custom_value const& lhs, custom_value const& rhs) noexcept
-   {
-      return lhs.data_type == rhs.data_type && lhs.value == rhs.value;
-   }
-   friend std::ostream& operator<<(std::ostream& os, custom_value const& v)
-   {
-      return os << "custom_value{" << v.data_type << ", " << v.value << "}";
-   }
-};
-
-// The error code reported by boost_redis_from_bulk
-const error_code custom_error = std::make_error_code(std::errc::invalid_argument);
-
-void boost_redis_from_bulk(custom_value& to, resp3::node_view const& node, error_code& ec)
-{
-   if (node.value == "error") {
-      ec = custom_error;
-      return;
-   }
-   to.data_type = node.data_type;
-   to.value = node.value;
-}
 
 // boost_redis_from_bulk is called with the node, for any simple type
 void test_success()

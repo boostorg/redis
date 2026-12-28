@@ -153,21 +153,22 @@ void test_maps()
    do_test_success(
       "%2\r\n+magic\r\n:1\r\n+other\r\n:2\r\n"sv,
       Map<custom_value, int>{
-         {custom_value{true},  1},
-         {custom_value{false}, 2}
+         {custom_value{resp3::type::simple_string, "magic"}, 1},
+         {custom_value{resp3::type::simple_string, "other"}, 2}
    });
 
    do_test_success(
       "%2\r\n:1\r\n+magic\r\n:2\r\n+other\r\n"sv,
       Map<int, custom_value>{
-         {1, custom_value{true} },
-         {2, custom_value{false}}
+         {1, custom_value{resp3::type::simple_string, "magic"}},
+         {2, custom_value{resp3::type::simple_string, "other"}}
    });
 
    do_test_success(
       "%1\r\n+magic\r\n+other\r\n"sv,
       Map<custom_value, custom_value>{
-         {custom_value{true}, custom_value{false}}
+         {custom_value{resp3::type::simple_string, "magic"},
+          custom_value{resp3::type::simple_string, "other"}}
    });
 
    // TODO: optional here should work
@@ -175,7 +176,7 @@ void test_maps()
    // do_test_success(
    //    "%2\r\n+magic\r\n:1\r\n_\r\n:2\r\n"sv,
    //    Map<std::optional<custom_value>, int>{
-   //       {custom_value{true}, 1},
+   //       {custom_value{resp3::type::simple_string, "magic"}, 1},
    //       {std::nullopt,       2}
    // });
 
@@ -183,7 +184,7 @@ void test_maps()
    // do_test_success(
    //    "%2\r\n:1\r\n+magic\r\n:2\r\n_\r\n"sv,
    //    Map<int, std::optional<custom_value>>{
-   //       {1, custom_value{true}},
+   //       {1, custom_value{resp3::type::simple_string, "magic"}},
    //       {2, std::nullopt      }
    // });
 }
@@ -291,7 +292,8 @@ void test_attribute()
    do_test_success(
       "|1\r\n+magic\r\n+other\r\n"sv,
       std::map<custom_value, custom_value>{
-         {custom_value{true}, custom_value{false}}
+         {custom_value{resp3::type::simple_string, "magic"},
+          custom_value{resp3::type::simple_string, "other"}}
    });
 }
 

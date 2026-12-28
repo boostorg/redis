@@ -15,6 +15,7 @@
 #include <boost/redis/adapter/result.hpp>
 #include <boost/redis/resp3/node.hpp>
 #include <boost/redis/resp3/parser.hpp>
+#include <boost/redis/resp3/type.hpp>
 #include <boost/redis/response.hpp>
 
 #include <boost/assert/source_location.hpp>
@@ -28,8 +29,10 @@
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 
 namespace boost::redis::test {
@@ -87,30 +90,40 @@ bool check_error(adapter::result<T> const& r, adapter::error const& expected)
    return BOOST_TEST(r.has_error()) && BOOST_TEST_EQ(r.error(), expected);
 }
 
-// A user-defined type, to check that adapters use the boost_redis_from_bulk customization point
+// A user-defined type, to check that adapters use the boost_redis_from_bulk customization point.
+// Records the node it was parsed from, to check what boost_redis_from_bulk gets passed
 struct custom_value {
-   bool is_magic{false};
+   resp3::type data_type{resp3::type::invalid};
+   std::string value;
 
-   friend bool operator==(custom_value lhs, custom_value rhs) noexcept
+   friend bool operator==(custom_value const& lhs, custom_value const& rhs) noexcept
    {
-      return lhs.is_magic == rhs.is_magic;
+      return lhs.data_type == rhs.data_type && lhs.value == rhs.value;
    }
-   friend bool operator<(custom_value lhs, custom_value rhs) noexcept
+   friend bool operator<(custom_value const& lhs, custom_value const& rhs) noexcept
    {
-      return lhs.is_magic < rhs.is_magic;
+      return std::tie(lhs.data_type, lhs.value) < std::tie(rhs.data_type, rhs.value);
    }
-   friend std::ostream& operator<<(std::ostream& os, custom_value v)
+   friend std::ostream& operator<<(std::ostream& os, custom_value const& v)
    {
-      return os << "custom_value{" << v.is_magic << "}";
+      return os << "custom_value{" << v.data_type << ", " << v.value << "}";
    }
 };
+
+// The error code reported by boost_redis_from_bulk when the node's value is "error"
+inline const system::error_code custom_error = std::make_error_code(std::errc::invalid_argument);
 
 inline void boost_redis_from_bulk(
    custom_value& to,
    resp3::node_view const& node,
-   system::error_code&)
+   system::error_code& ec)
 {
-   to.is_magic = node.value == "magic";
+   if (node.value == "error") {
+      ec = custom_error;
+      return;
+   }
+   to.data_type = node.data_type;
+   to.value = node.value;
 }
 
 // A minimal allocator, to check that containers with custom allocators are supported.
@@ -143,9 +156,10 @@ namespace std {
 
 template <>
 struct hash<boost::redis::test::custom_value> {
-   std::size_t operator()(boost::redis::test::custom_value v) const noexcept
+   std::size_t operator()(boost::redis::test::custom_value const& v) const noexcept
    {
-      return std::hash<bool>{}(v.is_magic);
+      return std::hash<std::string>{}(v.value) ^
+             (std::hash<int>{}(static_cast<int>(v.data_type)) << 1u);
    }
 };
 

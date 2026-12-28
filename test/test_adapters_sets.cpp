@@ -68,12 +68,17 @@ void test_sets()
    // Custom type (boost_redis_from_bulk)
    do_test_success(
       "~2\r\n+magic\r\n+other\r\n"sv,
-      Set<custom_value>{custom_value{true}, custom_value{false}});
+      Set<custom_value>{
+         custom_value{resp3::type::simple_string, "magic"},
+         custom_value{resp3::type::simple_string, "other"}
+   });
 
    // TODO: optional here should work
    // do_test_success(
    //    "~2\r\n+magic\r\n_\r\n"sv,
-   //    Set<std::optional<custom_value>>{custom_value{true}, std::nullopt});
+   //    Set<std::optional<custom_value>>{
+   //       custom_value{resp3::type::simple_string, "magic"},
+   //       std::nullopt});
 
    // Empty values
    do_test_success("~0\r\n"sv, Set<std::string>{});
