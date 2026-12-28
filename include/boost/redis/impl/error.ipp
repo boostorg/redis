@@ -6,8 +6,6 @@
 
 #include <boost/redis/error.hpp>
 
-#include <boost/assert.hpp>
-
 namespace boost::redis {
 namespace detail {
 
@@ -71,7 +69,7 @@ struct error_category_impl : system::error_category {
          case error::already_running:
             return "An async_receive2 operation is already running. Only one of such operations "
                    "might be running at any point in time.";
-         default: BOOST_ASSERT(false); return "Boost.Redis error.";
+         default: return "Unknown Boost.Redis error.";
       }
    }
 };
