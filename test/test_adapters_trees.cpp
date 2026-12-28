@@ -24,7 +24,6 @@
 #include <iostream>
 #include <string_view>
 #include <system_error>
-#include <tuple>
 #include <vector>
 
 using namespace boost::redis;
@@ -76,6 +75,12 @@ template <class T>
 bool check_value(const result<T>& r, boost::span<node_view const> expected)
 {
    return BOOST_TEST(r.has_value()) && check_value(*r, expected);
+}
+
+template <class T>
+bool check_error(const result<T>& r, const adapter::error& expected)
+{
+   return BOOST_TEST(r.has_error()) && BOOST_TEST_EQ(r.error(), expected);
 }
 
 // All types store the nodes
@@ -145,16 +150,13 @@ void do_test_error(
    {
       result<tree> t;
       ok &= BOOST_TEST_EQ(do_parse(input, t), error_code());
-      ok &= t.has_error();
-      ok &= BOOST_TEST_EQ(t.error_or({}), expected_error);
+      ok &= check_error(t, expected_error);
    }
 
    {
       response<tree> resp;
       ok &= BOOST_TEST_EQ(do_parse(input, resp), error_code());
-      const auto& [t] = resp;
-      ok &= t.has_error();
-      ok &= BOOST_TEST_EQ(t.error_or({}), expected_error);
+      ok &= check_error(std::get<0>(resp), expected_error);
    }
 
    {
@@ -166,16 +168,13 @@ void do_test_error(
    {
       result<flat_tree> t;
       ok &= BOOST_TEST_EQ(do_parse(input, t), error_code());
-      ok &= t.has_error();
-      ok &= BOOST_TEST_EQ(t.error_or({}), expected_error);
+      ok &= check_error(t, expected_error);
    }
 
    {
       response<flat_tree> resp;
       ok &= BOOST_TEST_EQ(do_parse(input, resp), error_code());
-      const auto& [t] = resp;
-      ok &= t.has_error();
-      ok &= BOOST_TEST_EQ(t.error_or({}), expected_error);
+      ok &= check_error(std::get<0>(resp), expected_error);
    }
 
    if (!ok)
