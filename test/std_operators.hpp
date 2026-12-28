@@ -9,6 +9,9 @@
 
 #include <boost/redis/response.hpp>
 
+#include <array>
+#include <deque>
+#include <list>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,6 +20,9 @@
 #include <iostream>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
+
+#include "sansio_utils.hpp"
 
 namespace boost::redis
 {
@@ -54,8 +60,26 @@ namespace std
 
 std::ostream& operator<<(std::ostream& os, std::string_view const& elem);
 
-template <class T>
-std::ostream& operator<<(std::ostream& os, std::vector<T> const& v)
+template <class T, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::vector<T, Allocator> const& v)
+{
+   return boost::redis::print_container(os, v);
+}
+
+template <class T, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::list<T, Allocator> const& v)
+{
+   return boost::redis::print_container(os, v);
+}
+
+template <class T, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::deque<T, Allocator> const& v)
+{
+   return boost::redis::print_container(os, v);
+}
+
+template <class T, std::size_t N>
+std::ostream& operator<<(std::ostream& os, std::array<T, N> const& v)
 {
    return boost::redis::print_container(os, v);
 }
@@ -78,32 +102,58 @@ std::ostream& operator<<(std::ostream& os, std::pair<Key, Value> const& p)
    return os;
 }
 
-template <class Key, class Value>
-std::ostream& operator<<(std::ostream& os, std::map<Key, Value> const& m)
+template <class Key, class Value, class Compare, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::map<Key, Value, Compare, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }
 
-template <class Key>
-std::ostream& operator<<(std::ostream& os, std::set<Key> const& m)
+template <class Key, class Compare, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::set<Key, Compare, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }
 
-template <class Key, class Value>
-std::ostream& operator<<(std::ostream& os, std::multimap<Key, Value> const& m)
+template <class Key, class Compare, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::multiset<Key, Compare, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }
 
-template <class Key, class Value>
-std::ostream& operator<<(std::ostream& os, std::unordered_multimap<Key, Value> const& m)
+template <class Key, class Hash, class KeyEqual, class Allocator>
+std::ostream& operator<<(
+   std::ostream& os,
+   std::unordered_set<Key, Hash, KeyEqual, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }
 
-template <class Key, class Value>
-std::ostream& operator<<(std::ostream& os, std::unordered_map<Key, Value> const& m)
+template <class Key, class Hash, class KeyEqual, class Allocator>
+std::ostream& operator<<(
+   std::ostream& os,
+   std::unordered_multiset<Key, Hash, KeyEqual, Allocator> const& m)
+{
+   return boost::redis::print_container(os, m);
+}
+
+template <class Key, class Value, class Compare, class Allocator>
+std::ostream& operator<<(std::ostream& os, std::multimap<Key, Value, Compare, Allocator> const& m)
+{
+   return boost::redis::print_container(os, m);
+}
+
+template <class Key, class Value, class Hash, class KeyEqual, class Allocator>
+std::ostream& operator<<(
+   std::ostream& os,
+   std::unordered_multimap<Key, Value, Hash, KeyEqual, Allocator> const& m)
+{
+   return boost::redis::print_container(os, m);
+}
+
+template <class Key, class Value, class Hash, class KeyEqual, class Allocator>
+std::ostream& operator<<(
+   std::ostream& os,
+   std::unordered_map<Key, Value, Hash, KeyEqual, Allocator> const& m)
 {
    return boost::redis::print_container(os, m);
 }

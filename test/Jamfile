@@ -60,6 +60,7 @@ lib redis_test_common
         boost_redis.cpp
         common.cpp
         sansio_utils.cpp
+        std_operators.cpp
     : requirements $(requirements)
     : usage-requirements $(requirements)
 ;
@@ -88,13 +89,27 @@ local tests =
     test_parse_sentinel_response
     test_update_sentinel_list
     test_flat_tree
-    test_generic_flat_response
     test_read_buffer
     test_subscription_tracker
     test_push_parser
     test_config
     test_error_enum
     test_parser
+    test_adapters_partitions
+    test_adapters_integrals
+    test_adapters_double
+    test_adapters_bool
+    test_adapters_maps
+    test_adapters_string
+    test_adapters_array
+    test_adapters_sets
+    test_adapters_tuple
+    test_adapters_optional
+    test_adapters_custom
+    test_adapters_ignore
+    test_adapters_trees
+    test_adapters_node
+    test_adapters_response
 ;
 
 # Build and run the tests
