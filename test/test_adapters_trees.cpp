@@ -24,6 +24,7 @@
 #include <iostream>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <vector>
 
 using namespace boost::redis;
@@ -38,10 +39,8 @@ using boost::redis::resp3::type;
 using boost::system::error_code;
 
 // tree and flat_tree store all the nodes they receive, including RESP3 errors and NULLs.
-// result<tree> and result<flat_tree> store RESP3 errors (at any depth) as an error,
-// but NULLs are stored as regular nodes.
-// TODO: this should be covering response<tree> and response<flat_tree>, rather than
-//   the top-level response adapters.
+// result<tree>, result<flat_tree>, response<tree> and response<flat_tree>
+// store RESP3 errors (at any depth) as an error, but NULLs are stored as regular nodes.
 
 namespace {
 
@@ -83,6 +82,24 @@ bool check_plain(std::string_view input, boost::span<node_view const> expected)
    return ok;
 }
 
+// Checks that a result<T> contains the expected nodes
+template <class T>
+bool check_success(result<T> const& value, boost::span<node_view const> expected)
+{
+   if (BOOST_TEST(value.has_value()))
+      return check_nodes(*value, expected);
+   return false;
+}
+
+// Checks that a result<T> contains the expected error
+template <class T>
+bool check_error(result<T> const& value, adapter::error const& expected)
+{
+   if (BOOST_TEST(value.has_error()))
+      return BOOST_TEST_EQ(value.error(), expected);
+   return false;
+}
+
 // Parses input into result<T>, and checks that it contains the expected nodes
 template <class T>
 bool check_result_success(std::string_view input, boost::span<node_view const> expected)
@@ -90,10 +107,18 @@ bool check_result_success(std::string_view input, boost::span<node_view const> e
    result<T> value;
    bool ok = true;
    ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   if (BOOST_TEST(value.has_value()))
-      ok &= check_nodes(*value, expected);
-   else
-      ok = false;
+   ok &= check_success(value, expected);
+   return ok;
+}
+
+// Parses input into response<T>, and checks that it contains the expected nodes
+template <class T>
+bool check_response_success(std::string_view input, boost::span<node_view const> expected)
+{
+   response<T> value;
+   bool ok = true;
+   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
+   ok &= check_success(std::get<0>(value), expected);
    return ok;
 }
 
@@ -104,10 +129,18 @@ bool check_result_error(std::string_view input, adapter::error const& expected)
    result<T> value;
    bool ok = true;
    ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   if (BOOST_TEST(value.has_error()))
-      ok &= BOOST_TEST_EQ(value.error(), expected);
-   else
-      ok = false;
+   ok &= check_error(value, expected);
+   return ok;
+}
+
+// Parses input into response<T>, and checks that it contains the expected error
+template <class T>
+bool check_response_error(std::string_view input, adapter::error const& expected)
+{
+   response<T> value;
+   bool ok = true;
+   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
+   ok &= check_error(std::get<0>(value), expected);
    return ok;
 }
 
@@ -120,14 +153,16 @@ void do_test_success(
    bool ok = true;
    ok &= check_plain<tree>(input, expected);
    ok &= check_result_success<tree>(input, expected);
+   ok &= check_response_success<tree>(input, expected);
    ok &= check_plain<flat_tree>(input, expected);
    ok &= check_result_success<flat_tree>(input, expected);
+   ok &= check_response_success<flat_tree>(input, expected);
    if (!ok)
       std::cerr << "  Called from " << loc << std::endl;
 }
 
 // tree and flat_tree store the nodes, including the error ones.
-// result<tree> and result<flat_tree> contain an error
+// result<T> and response<T> contain an error
 void do_test_error(
    std::string_view input,
    std::vector<node_view> const& expected_nodes,
@@ -137,8 +172,10 @@ void do_test_error(
    bool ok = true;
    ok &= check_plain<tree>(input, expected_nodes);
    ok &= check_result_error<tree>(input, expected_error);
+   ok &= check_response_error<tree>(input, expected_error);
    ok &= check_plain<flat_tree>(input, expected_nodes);
    ok &= check_result_error<flat_tree>(input, expected_error);
+   ok &= check_response_error<flat_tree>(input, expected_error);
    if (!ok)
       std::cerr << "  Called from " << loc << std::endl;
 }
