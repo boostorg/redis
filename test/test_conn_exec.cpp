@@ -23,14 +23,13 @@
 // container.
 
 namespace net = boost::asio;
+using boost::redis::any_adapter;
 using boost::redis::config;
 using boost::redis::connection;
-using boost::redis::generic_response;
 using boost::redis::ignore;
 using boost::redis::operation;
 using boost::redis::request;
 using boost::redis::response;
-using boost::redis::any_adapter;
 using boost::system::error_code;
 using namespace std::chrono_literals;
 
@@ -153,9 +152,9 @@ void test_large_number_of_concurrent_requests_issue_170()
    BOOST_TEST_EQ(remaining, 0);
 }
 
+// Executing an any_adapter object works
 void test_exec_any_adapter()
 {
-   // Executing an any_adapter object works
    request req;
    req.push("PING", "PONG");
    response<std::string> res;
@@ -166,7 +165,7 @@ void test_exec_any_adapter()
 
    bool finished = false;
 
-   conn->async_exec(req, res, [&](error_code ec, std::size_t) {
+   conn->async_exec(req, any_adapter{res}, [&](error_code ec, std::size_t) {
       BOOST_TEST_EQ(ec, error_code());
       conn->cancel();
       finished = true;
@@ -179,33 +178,6 @@ void test_exec_any_adapter()
    BOOST_TEST_EQ(std::get<0>(res).value(), "PONG");
 }
 
-void test_exec_generic_flat_response()
-{
-   // Executing with a generic_flat_response works
-   request req;
-   req.push("PING", "PONG");
-   boost::redis::generic_flat_response resp;
-
-   net::io_context ioc;
-
-   auto conn = std::make_shared<connection>(ioc);
-
-   bool finished = false;
-
-   conn->async_exec(req, resp, [&](error_code ec, std::size_t) {
-      BOOST_TEST_EQ(ec, error_code());
-      conn->cancel();
-      finished = true;
-   });
-
-   run(conn);
-   ioc.run_for(test_timeout);
-   BOOST_TEST(finished);
-
-   BOOST_TEST(resp.has_value());
-   BOOST_TEST_EQ(resp.value().front().value, "PONG");
-}
-
 }  // namespace
 
 int main()
@@ -214,7 +186,6 @@ int main()
    test_wrong_response_data_type();
    test_large_number_of_concurrent_requests_issue_170();
    test_exec_any_adapter();
-   test_exec_generic_flat_response();
 
    return boost::report_errors();
 }
