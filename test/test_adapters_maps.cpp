@@ -184,6 +184,19 @@ void test_maps()
          {123, std::nullopt}
    });
 
+   do_test_success(
+      "%2\r\n:1\r\n:10\r\n_\r\n:20\r\n"sv,
+      Map<std::optional<int>, int>{
+         {1,            10},
+         {std::nullopt, 20}
+   });
+
+   do_test_success(
+      "%1\r\n_\r\n_\r\n"sv,
+      Map<std::optional<int>, std::optional<int>>{
+         {std::nullopt, std::nullopt}
+   });
+
    // Empty values
    do_test_success("%0\r\n"sv, Map<std::string, std::string>{});
 
@@ -272,6 +285,21 @@ void test_duplicate_keys()
          {"ab", "ef"}
    });
    do_test_success(input, std::vector<std::string>{"ab", "cd", "ab", "ef"});
+}
+
+// Parsing several messages into the same object appends the elements
+template <template <class...> class Map>
+void test_several_messages()
+{
+   response<Map<std::string, std::string>> value;
+
+   BOOST_TEST_EQ(do_parse("%1\r\n+key1\r\n+value1\r\n"sv, value), error_code());
+   BOOST_TEST_EQ(do_parse("%1\r\n+key2\r\n+value2\r\n"sv, value), error_code());
+   Map<std::string, std::string> expected{
+      {"key1", "value1"},
+      {"key2", "value2"}
+   };
+   BOOST_TEST_EQ(value, (response<Map<std::string, std::string>>{expected}));
 }
 
 // The RESP3 attribute type accepts the same container types and is handled like a map
@@ -483,6 +511,11 @@ int main()
    test_maps<std::unordered_multimap>();
    test_maps<vector_of_pairs>();
    test_duplicate_keys();
+   test_several_messages<std::map>();
+   test_several_messages<std::unordered_map>();
+   test_several_messages<std::multimap>();
+   test_several_messages<std::unordered_multimap>();
+   test_several_messages<vector_of_pairs>();
    test_attribute();
    test_custom_allocator();
    test_custom_compare();

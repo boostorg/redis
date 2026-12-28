@@ -157,6 +157,22 @@ void test_repeated_adapters_aggregates()
    BOOST_TEST_EQ(c2, result<std::vector<std::string>>({"b", "c"}));
 }
 
+// An empty command reply doesn't consume the messages that follow it
+void test_empty_reply()
+{
+   // SADD, SDIFF (yielding an empty set), ECHO, DEL
+   constexpr auto input = ":1\r\n~0\r\n$25\r\nthis_should_not_be_in_set\r\n:2\r\n"sv;
+
+   response<int, std::vector<std::string>, std::string, int> resp;
+
+   BOOST_TEST_EQ(do_parse(input, resp), error_code());
+   auto const& [c0, c1, c2, c3] = resp;
+   BOOST_TEST_EQ(c0, result<int>(1));
+   BOOST_TEST_EQ(c1, result<std::vector<std::string>>({}));
+   BOOST_TEST_EQ(c2, result<std::string>("this_should_not_be_in_set"));
+   BOOST_TEST_EQ(c3, result<int>(2));
+}
+
 // A command fails, but others succeed.
 // Errors are stored in the result for the individual command
 void test_error_one_command()
@@ -246,6 +262,7 @@ int main()
 
    test_repeated_adapters_scalars();
    test_repeated_adapters_aggregates();
+   test_empty_reply();
 
    test_error_one_command();
    test_error_several_commands();

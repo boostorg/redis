@@ -147,7 +147,7 @@ void test_success()
          {"cd", 2}
    });
 
-   // Element types: optionals and custom types
+   // Element types: optionals (https://github.com/boostorg/redis/issues/233) and custom types
    do_test_success<std::vector<std::optional<int>>>(
       "*2\r\n:1\r\n_\r\n"sv,
       std::vector<std::optional<int>>{1, std::nullopt});

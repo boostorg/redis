@@ -65,7 +65,8 @@ error_code do_parse(std::string_view from, T& into)
 // A transaction with several commands, each one using a different adapter
 void test_different_adapters()
 {
-   // Elements after an aggregate must be assigned to the right adapter.
+   // Elements after an aggregate must be assigned to the right adapter
+   // (https://github.com/boostorg/redis/issues/210).
    constexpr auto input =
       "*6\r\n"
       "+OK\r\n"
@@ -164,6 +165,26 @@ void test_repeated_adapters_aggregates()
    BOOST_TEST_EQ(c0, result<std::vector<std::string>>({"a"}));
    BOOST_TEST_EQ(c1, result<std::vector<std::string>>({}));
    BOOST_TEST_EQ(c2, result<std::vector<std::string>>({"b", "c"}));
+}
+
+// An empty aggregate doesn't consume the elements that follow it
+// (https://github.com/boostorg/redis/issues/210)
+void test_empty_aggregate()
+{
+   // MULTI, SADD, SDIFF (yielding an empty set), ECHO, DEL, EXEC
+   constexpr auto input = "*4\r\n:1\r\n~0\r\n$25\r\nthis_should_not_be_in_set\r\n:2\r\n"sv;
+
+   response<response<int, std::vector<std::string>, std::string, int>> resp;
+
+   BOOST_TEST_EQ(do_parse(input, resp), error_code());
+   auto const& [exec] = resp;
+   if (!BOOST_TEST(exec.has_value()))
+      return;
+   auto const& [c0, c1, c2, c3] = *exec;
+   BOOST_TEST_EQ(c0, result<int>(1));
+   BOOST_TEST_EQ(c1, result<std::vector<std::string>>({}));
+   BOOST_TEST_EQ(c2, result<std::string>("this_should_not_be_in_set"));
+   BOOST_TEST_EQ(c3, result<int>(2));
 }
 
 // Any aggregate type is accepted, not only arrays.
@@ -384,6 +405,7 @@ int main()
 
    test_repeated_adapters_scalars();
    test_repeated_adapters_aggregates();
+   test_empty_aggregate();
 
    test_other_aggregate_types();
 

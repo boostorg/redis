@@ -116,7 +116,7 @@ void test_containers()
    do_test_success("*2\r\n:1\r\n:2\r\n"sv, Container<std::string>{"1", "2"});
    do_test_success("*2\r\n,1.5\r\n+2.5\r\n"sv, Container<double>{1.5, 2.5});
 
-   // Optionals
+   // Optionals (https://github.com/boostorg/redis/issues/233)
    do_test_success("*3\r\n:1\r\n_\r\n:3\r\n"sv, Container<std::optional<int>>{1, std::nullopt, 3});
    do_test_success(
       "*2\r\n_\r\n+ab\r\n"sv,
