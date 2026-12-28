@@ -59,89 +59,23 @@ error_code do_parse(std::string_view from, T& into)
    return {};
 }
 
-bool check_nodes(tree const& t, boost::span<node_view const> expected)
+// Utility functions to check trees on success cases
+bool check_value(const tree& t, boost::span<node_view const> expected)
 {
    return BOOST_TEST_ALL_EQ(t.begin(), t.end(), expected.begin(), expected.end());
 }
 
-bool check_nodes(flat_tree const& t, boost::span<node_view const> expected)
+bool check_value(const flat_tree& t, boost::span<node_view const> expected)
 {
    bool ok = BOOST_TEST_ALL_EQ(t.begin(), t.end(), expected.begin(), expected.end());
    ok &= BOOST_TEST_EQ(t.get_total_msgs(), 1u);
    return ok;
 }
 
-// Parses input into T, which is a tree or flat_tree, and checks the resulting nodes
 template <class T>
-bool check_plain(std::string_view input, boost::span<node_view const> expected)
+bool check_value(const result<T>& r, boost::span<node_view const> expected)
 {
-   T value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= check_nodes(value, expected);
-   return ok;
-}
-
-// Checks that a result<T> contains the expected nodes
-template <class T>
-bool check_success(result<T> const& value, boost::span<node_view const> expected)
-{
-   if (BOOST_TEST(value.has_value()))
-      return check_nodes(*value, expected);
-   return false;
-}
-
-// Checks that a result<T> contains the expected error
-template <class T>
-bool check_error(result<T> const& value, adapter::error const& expected)
-{
-   if (BOOST_TEST(value.has_error()))
-      return BOOST_TEST_EQ(value.error(), expected);
-   return false;
-}
-
-// Parses input into result<T>, and checks that it contains the expected nodes
-template <class T>
-bool check_result_success(std::string_view input, boost::span<node_view const> expected)
-{
-   result<T> value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= check_success(value, expected);
-   return ok;
-}
-
-// Parses input into response<T>, and checks that it contains the expected nodes
-template <class T>
-bool check_response_success(std::string_view input, boost::span<node_view const> expected)
-{
-   response<T> value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= check_success(std::get<0>(value), expected);
-   return ok;
-}
-
-// Parses input into result<T>, and checks that it contains the expected error
-template <class T>
-bool check_result_error(std::string_view input, adapter::error const& expected)
-{
-   result<T> value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= check_error(value, expected);
-   return ok;
-}
-
-// Parses input into response<T>, and checks that it contains the expected error
-template <class T>
-bool check_response_error(std::string_view input, adapter::error const& expected)
-{
-   response<T> value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= check_error(std::get<0>(value), expected);
-   return ok;
+   return BOOST_TEST(r.has_value()) && check_value(*r, expected);
 }
 
 // All types store the nodes
@@ -151,12 +85,43 @@ void do_test_success(
    boost::source_location loc = BOOST_CURRENT_LOCATION)
 {
    bool ok = true;
-   ok &= check_plain<tree>(input, expected);
-   ok &= check_result_success<tree>(input, expected);
-   ok &= check_response_success<tree>(input, expected);
-   ok &= check_plain<flat_tree>(input, expected);
-   ok &= check_result_success<flat_tree>(input, expected);
-   ok &= check_response_success<flat_tree>(input, expected);
+
+   {
+      tree t;
+      ok &= BOOST_TEST_EQ(do_parse(input, t), error_code());
+      ok &= check_value(t, expected);
+   }
+
+   {
+      result<tree> t;
+      ok &= BOOST_TEST_EQ(do_parse(input, t), error_code());
+      ok &= check_value(t, expected);
+   }
+
+   {
+      response<tree> resp;
+      ok &= BOOST_TEST_EQ(do_parse(input, resp), error_code());
+      ok &= check_value(std::get<0>(resp), expected);
+   }
+
+   {
+      flat_tree t;
+      ok &= BOOST_TEST_EQ(do_parse(input, t), error_code());
+      ok &= check_value(t, expected);
+   }
+
+   {
+      result<flat_tree> t;
+      ok &= BOOST_TEST_EQ(do_parse(input, t), error_code());
+      ok &= check_value(t, expected);
+   }
+
+   {
+      response<flat_tree> resp;
+      ok &= BOOST_TEST_EQ(do_parse(input, resp), error_code());
+      ok &= check_value(std::get<0>(resp), expected);
+   }
+
    if (!ok)
       std::cerr << "  Called from " << loc << std::endl;
 }
@@ -170,12 +135,49 @@ void do_test_error(
    boost::source_location loc = BOOST_CURRENT_LOCATION)
 {
    bool ok = true;
-   ok &= check_plain<tree>(input, expected_nodes);
-   ok &= check_result_error<tree>(input, expected_error);
-   ok &= check_response_error<tree>(input, expected_error);
-   ok &= check_plain<flat_tree>(input, expected_nodes);
-   ok &= check_result_error<flat_tree>(input, expected_error);
-   ok &= check_response_error<flat_tree>(input, expected_error);
+
+   {
+      tree t;
+      ok &= BOOST_TEST_EQ(do_parse(input, t), error_code());
+      ok &= check_value(t, expected_nodes);
+   }
+
+   {
+      result<tree> t;
+      ok &= BOOST_TEST_EQ(do_parse(input, t), error_code());
+      ok &= t.has_error();
+      ok &= BOOST_TEST_EQ(t.error_or({}), expected_error);
+   }
+
+   {
+      response<tree> resp;
+      ok &= BOOST_TEST_EQ(do_parse(input, resp), error_code());
+      const auto& [t] = resp;
+      ok &= t.has_error();
+      ok &= BOOST_TEST_EQ(t.error_or({}), expected_error);
+   }
+
+   {
+      flat_tree t;
+      ok &= BOOST_TEST_EQ(do_parse(input, t), error_code());
+      ok &= check_value(t, expected_nodes);
+   }
+
+   {
+      result<flat_tree> t;
+      ok &= BOOST_TEST_EQ(do_parse(input, t), error_code());
+      ok &= t.has_error();
+      ok &= BOOST_TEST_EQ(t.error_or({}), expected_error);
+   }
+
+   {
+      response<flat_tree> resp;
+      ok &= BOOST_TEST_EQ(do_parse(input, resp), error_code());
+      const auto& [t] = resp;
+      ok &= t.has_error();
+      ok &= BOOST_TEST_EQ(t.error_or({}), expected_error);
+   }
+
    if (!ok)
       std::cerr << "  Called from " << loc << std::endl;
 }
@@ -434,7 +436,7 @@ void test_several_messages()
       tree value;
       BOOST_TEST_EQ(do_parse(msg1, value), error_code());
       BOOST_TEST_EQ(do_parse(msg2, value), error_code());
-      check_nodes(value, expected);
+      BOOST_TEST_ALL_EQ(value.begin(), value.end(), expected.begin(), expected.end());
    }
 
    // result<tree>
@@ -443,7 +445,7 @@ void test_several_messages()
       BOOST_TEST_EQ(do_parse(msg1, value), error_code());
       BOOST_TEST_EQ(do_parse(msg2, value), error_code());
       if (BOOST_TEST(value.has_value()))
-         check_nodes(*value, expected);
+         BOOST_TEST_ALL_EQ(value->begin(), value->end(), expected.begin(), expected.end());
    }
 
    // flat_tree
