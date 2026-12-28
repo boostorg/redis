@@ -440,13 +440,16 @@ void test_maps_error()
    do_test_error<Map<int, int>>("%1\r\n_\r\n:1\r\n"sv, error::resp3_null);
    // TODO: I'm not convinced that this is the right error code
    do_test_error<Map<int, int>>("%1\r\n*1\r\n:1\r\n:2\r\n"sv, error::expects_resp3_map);
+   // TODO: this should fail. Today it tries to flatten. This yields {{1, 2}, {3, 0}})
+   // do_test_error<Map<int, int>>("%1\r\n%1\r\n:1\r\n:2\r\n:3\r\n"sv, error::nested_aggregate_not_supported);
 
    // Value parsing fails
    do_test_error<Map<int, int>>("%1\r\n:1\r\n+abc\r\n"sv, error::not_a_number);
    do_test_error<Map<int, int>>("%1\r\n:1\r\n#t\r\n"sv, error::not_a_number);
    do_test_error<Map<int, int>>("%1\r\n:1\r\n_\r\n"sv, error::resp3_null);
-   // TODO: I'm not convinced that this is the right error code
+   // TODO: see above
    do_test_error<Map<int, int>>("%1\r\n:1\r\n*1\r\n:2\r\n"sv, error::expects_resp3_map);
+   // do_test_error<Map<int, int>>("%1\r\n:1\r\n%1\r\n:2\r\n:3\r\n"sv, error::nested_aggregate_not_supported);
 
    // Unrelated RESP3 types. Use strings as keys and values because they accept all types
    using string_map = Map<std::string, std::string>;

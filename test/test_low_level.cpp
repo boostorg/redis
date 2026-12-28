@@ -35,7 +35,6 @@ using boost::redis::consume_one;
 using boost::redis::error;
 
 using boost::redis::adapter::adapt2;
-using array_type2 = result<std::array<int, 1>>;
 using tuple8_type = result<response<
    std::string,
    std::string,
@@ -140,11 +139,9 @@ tuple8_type const map_e1f
 };
 
 #define S03b  "%4\r\n$4\r\nkey1\r\n$6\r\nvalue1\r\n$4\r\nkey2\r\n$6\r\nvalue2\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n"
-#define S04f  "*1\r\n*1\r\n$2\r\nab\r\n"
 
 #define NUMBER_TEST_CONDITIONS(test) \
-   test(make_expected(S03b, map_e1f));\
-   test(make_expected(S04f, array_type2{}, boost::redis::error::nested_aggregate_not_supported));
+   test(make_expected(S03b, map_e1f));
 
 void test_sansio(){NUMBER_TEST_CONDITIONS(test_sync)}
 

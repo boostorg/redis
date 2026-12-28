@@ -249,6 +249,9 @@ void test_values_error()
    do_test_error<T>("~2\r\n:1\r\n_\r\n"sv, error::resp3_null);
    // TODO: I'm not convinced that this is the right error code
    do_test_error<T>("~2\r\n:1\r\n*1\r\n:2\r\n"sv, error::expects_resp3_set);
+   // TODO: nested aggregates should probably yield nested_aggregate_not_supported, like std::array.
+   // Nested non-sets yield expects_resp3_set, and nested sets are accepted and flattened (this yields {1, 2})
+   // do_test_error<T>("~2\r\n:1\r\n~1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
 }
 
 }  // namespace

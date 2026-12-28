@@ -275,6 +275,27 @@ void test_array_size()
    do_test_error<std::array<int, 2>>("*0\r\n"sv, error::incompatible_size);
 }
 
+// Nested aggregates are not supported
+void test_nested_aggregate()
+{
+   // std::array issues an error
+   do_test_error<std::array<std::string, 1>>(
+      "*1\r\n*1\r\n$2\r\nab\r\n"sv,
+      error::nested_aggregate_not_supported);
+   do_test_error<std::array<int, 2>>(
+      "*2\r\n:1\r\n*1\r\n:2\r\n"sv,
+      error::nested_aggregate_not_supported);
+   do_test_error<std::array<int, 2>>(
+      "*2\r\n:1\r\n%1\r\n:2\r\n:3\r\n"sv,
+      error::nested_aggregate_not_supported);
+
+   // TODO: dynamically-sized containers accept nested aggregates, flattening them
+   // (e.g. this yields {1, 2}). They should probably fail, like std::array does.
+   // do_test_error<std::vector<int>>("*2\r\n:1\r\n*1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
+   // do_test_error<std::list<int>>("*2\r\n:1\r\n*1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
+   // do_test_error<std::deque<int>>("*2\r\n:1\r\n*1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
+}
+
 }  // namespace
 
 int main()
@@ -299,6 +320,7 @@ int main()
    test_values_error<std::array<int, 2>>();
 
    test_array_size();
+   test_nested_aggregate();
 
    return boost::report_errors();
 }
