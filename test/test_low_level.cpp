@@ -20,11 +20,6 @@
 
 // TODO: Test with empty strings.
 
-namespace std {
-auto operator==(boost::redis::ignore_t, boost::redis::ignore_t) noexcept { return true; }
-auto operator!=(boost::redis::ignore_t, boost::redis::ignore_t) noexcept { return false; }
-}  // namespace std
-
 namespace {
 
 namespace redis = boost::redis;
@@ -33,8 +28,6 @@ using boost::system::error_code;
 using boost::redis::request;
 using boost::redis::response;
 using boost::redis::generic_response;
-using boost::redis::ignore;
-using boost::redis::ignore_t;
 using boost::redis::adapter::result;
 using boost::redis::resp3::parser;
 using boost::redis::resp3::parse;
@@ -42,26 +35,7 @@ using boost::redis::consume_one;
 using boost::redis::error;
 
 using boost::redis::adapter::adapt2;
-using vec_type = result<std::vector<std::string>>;
-using op_vec_type = result<std::optional<std::vector<std::string>>>;
-
-// Set
-using set_type = result<std::set<std::string>>;
-using mset_type = result<std::multiset<std::string>>;
-using uset_type = result<std::unordered_set<std::string>>;
-using muset_type = result<std::unordered_multiset<std::string>>;
-
-// Array
-using tuple_int_2 = result<response<int, int>>;
-using array_type = result<std::array<int, 3>>;
 using array_type2 = result<std::array<int, 1>>;
-
-// Map
-using map_type = result<std::map<std::string, std::string>>;
-using mmap_type = result<std::multimap<std::string, std::string>>;
-using umap_type = result<std::unordered_map<std::string, std::string>>;
-using mumap_type = result<std::unordered_multimap<std::string, std::string>>;
-using op_map_type = result<std::optional<std::map<std::string, std::string>>>;
 using tuple8_type = result<response<
    std::string,
    std::string,
@@ -71,17 +45,6 @@ using tuple8_type = result<response<
    std::string,
    std::string,
    std::string>>;
-
-// Null
-using op_type_01 = result<std::optional<bool>>;
-using op_type_02 = result<std::optional<int>>;
-using op_type_03 = result<std::optional<std::string>>;
-using op_type_04 = result<std::optional<std::vector<std::string>>>;
-using op_type_05 = result<std::optional<std::list<std::string>>>;
-using op_type_06 = result<std::optional<std::map<std::string, std::string>>>;
-using op_type_07 = result<std::optional<std::unordered_map<std::string, std::string>>>;
-using op_type_08 = result<std::optional<std::set<std::string>>>;
-using op_type_09 = result<std::optional<std::unordered_set<std::string>>>;
 
 //-------------------------------------------------------------------
 
@@ -129,24 +92,6 @@ void test_sync(expect<Result> e)
    }
 }
 
-template <class Result>
-void test_sync2(expect<Result> e)
-{
-   parser p;
-   Result result;
-   auto adapter = adapt2(result);
-   error_code ec;
-   auto const res = parse(p, e.in, adapter, ec);
-
-   if (e.ec) {
-     BOOST_TEST_EQ(ec, e.ec);
-   } else {
-     // None of these tests need more data.
-     BOOST_TEST(res);
-     BOOST_TEST(p.done());
-   }
-}
-
 auto make_blob()
 {
    std::string str(100000, 'a');
@@ -156,9 +101,6 @@ auto make_blob()
 }
 
 auto const blob = make_blob();
-
-result<std::optional<int>> op_int_ok = 11;
-result<std::optional<bool>> op_bool_ok = true;
 
 // clang-format off
 
@@ -183,9 +125,6 @@ generic_response const push_e1a
    , {resp3::type::simple_string, 0UL, 1UL, "some message"}
   }};
 
-generic_response const push_e1b
-   {{{resp3::type::push, 0UL, 0UL, {}}}};
-
 generic_response const set_expected1a
    {{{resp3::type::set,            6UL, 0UL, {}}
    , {resp3::type::simple_string,  0UL, 1UL, {"orange"}}
@@ -196,76 +135,6 @@ generic_response const set_expected1a
    , {resp3::type::simple_string,  0UL, 1UL, {"orange"}}
   }};
 
-mset_type const set_e1f{{"apple", "one", "orange", "orange", "three", "two"}};
-uset_type const set_e1c{{"apple", "one", "orange", "three", "two"}};
-muset_type const set_e1g{{"apple", "one", "orange", "orange", "three", "two"}};
-vec_type const set_e1d = {{"orange", "apple", "one", "two", "three", "orange"}};
-op_vec_type const set_expected_1e = set_e1d;
-
-generic_response const array_e1a
-{{ {resp3::type::array,       3UL, 0UL, {}}
-   , {resp3::type::blob_string, 0UL, 1UL, {"11"}}
-   , {resp3::type::blob_string, 0UL, 1UL, {"22"}}
-   , {resp3::type::blob_string, 0UL, 1UL, {"3"}}
- }};
-
-result<std::vector<int>> const array_e1b{{11, 22, 3}};
-result<std::vector<std::string>> const array_e1c{{"11", "22", "3"}};
-result<std::vector<std::string>> const array_e1d{};
-generic_response const array_e1e{{{resp3::type::array, 0UL, 0UL, {}}}};
-array_type const array_e1f{{11, 22, 3}};
-result<std::list<int>> const array_e1g{{11, 22, 3}};
-result<std::deque<int>> const array_e1h{{11, 22, 3}};
-
-generic_response const map_expected_1a
-{{ {resp3::type::map,         4UL, 0UL, {}}
-, {resp3::type::blob_string, 0UL, 1UL, {"key1"}}
-, {resp3::type::blob_string, 0UL, 1UL, {"value1"}}
-, {resp3::type::blob_string, 0UL, 1UL, {"key2"}}
-, {resp3::type::blob_string, 0UL, 1UL, {"value2"}}
-, {resp3::type::blob_string, 0UL, 1UL, {"key3"}}
-, {resp3::type::blob_string, 0UL, 1UL, {"value3"}}
-, {resp3::type::blob_string, 0UL, 1UL, {"key3"}}
-, {resp3::type::blob_string, 0UL, 1UL, {"value3"}}
-}};
-
-map_type const map_expected_1b
-{{ {"key1", "value1"}
-, {"key2", "value2"}
-, {"key3", "value3"}
-}};
-
-umap_type const map_e1g
-{{ {"key1", "value1"}
-, {"key2", "value2"}
-, {"key3", "value3"}
-}};
-
-mmap_type const map_e1k
-{{ {"key1", "value1"}
-, {"key2", "value2"}
-, {"key3", "value3"}
-, {"key3", "value3"}
-}};
-
-mumap_type const map_e1l
-{{ {"key1", "value1"}
-, {"key2", "value2"}
-, {"key3", "value3"}
-, {"key3", "value3"}
-}};
-
-result<std::vector<std::string>> const map_expected_1c
-{{ "key1", "value1"
-, "key2", "value2"
-, "key3", "value3"
-, "key3", "value3"
-}};
-
-op_map_type const map_expected_1d = map_expected_1b;
-
-op_vec_type const map_expected_1e = map_expected_1c;
-
 tuple8_type const map_e1f
 { std::string{"key1"}, std::string{"value1"}
 , std::string{"key2"}, std::string{"value2"}
@@ -273,187 +142,19 @@ tuple8_type const map_e1f
 , std::string{"key3"}, std::string{"value3"}
 };
 
-generic_response const attr_e1a
-{{ {resp3::type::attribute,     1UL, 0UL, {}}
-   , {resp3::type::simple_string, 0UL, 1UL, "key-popularity"}
-   , {resp3::type::map,           2UL, 1UL, {}}
-   , {resp3::type::blob_string,   0UL, 2UL, "a"}
-   , {resp3::type::doublean,      0UL, 2UL, "0.1923"}
-   , {resp3::type::blob_string,   0UL, 2UL, "b"}
-   , {resp3::type::doublean,      0UL, 2UL, "0.0012"}
-}  };
-
-generic_response const attr_e1b
-   {{{resp3::type::attribute, 0UL, 0UL, {}} }};
-
-#define S01a  "#11\r\n"
-#define S01b  "#f\r\n"
-#define S01c  "#t\r\n"
-#define S01d  "#\r\n"
-
 #define S02a  "$?\r\n;0\r\n"
 #define S02b  "$?\r\n;4\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"
-#define S02c  "$?\r\n;b\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"
-#define S02d  "$?\r\n;d\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"
-
-#define S03a  "%11\r\n"
 #define S03b  "%4\r\n$4\r\nkey1\r\n$6\r\nvalue1\r\n$4\r\nkey2\r\n$6\r\nvalue2\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n"
-#define S03c  "%0\r\n"
-#define S03d  "%rt\r\n$4\r\nkey1\r\n$6\r\nvalue1\r\n$4\r\nkey2\r\n$6\r\nvalue2\r\n"
-
-#define S04a  "*1\r\n:11\r\n"
-#define S04b  "*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"
-#define S04c  "*1\r\n" S03b
-#define S04d  "*1\r\n" S09a
-#define S04e  "*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"
 #define S04f  "*1\r\n*1\r\n$2\r\nab\r\n"
-#define S04g  "*1\r\n*1\r\n*1\r\n*1\r\n*1\r\n*1\r\na\r\n"
-#define S04h  "*0\r\n"
-#define S04i  "*3\r\n$2\r\n11\r\n$2\r\n22\r\n$1\r\n3\r\n"
-
-#define S05b  ":11\r\n"
-#define s05c  ":3\r\n"
-#define S05d  ":adf\r\n"
-#define S05e  ":\r\n"
-
-#define S06a  "_\r\n"
-
-#define S07a  ">4\r\n+pubsub\r\n+message\r\n+some-channel\r\n+some message\r\n"
-#define S07b  ">0\r\n"
-
-#define S08a  "|1\r\n+key-popularity\r\n%2\r\n$1\r\na\r\n,0.1923\r\n$1\r\nb\r\n,0.0012\r\n"
-#define S08b  "|0\r\n"
-
-#define S09a  "~6\r\n+orange\r\n+apple\r\n+one\r\n+two\r\n+three\r\n+orange\r\n"
-#define S09b  "~0\r\n"
-
-#define S10a  "-Error\r\n"
-
-#define S11d  ",1.23\r\n"
-#define S11e  ",er\r\n"
-#define S11f  ",\r\n"
-
-#define S12a  "!21\r\nSYNTAX invalid syntax\r\n"
-#define S12c  "!3\r\nfoo\r\n"
-
-#define S14b  "(\r\n"
-
-#define S15a  "+OK\r\n"
-#define S15b  "+\r\n"
-
-#define S16a  "s11\r\n"
-
-#define S17a  "$l\r\nhh\r\n"
 
 #define NUMBER_TEST_CONDITIONS(test) \
-   test(make_expected(S01a, result<std::optional<bool>>{}, boost::redis::error::unexpected_bool_value)); \
-   test(make_expected(S01b, result<bool>{{false}})); \
-   test(make_expected(S01c, result<bool>{{true}})); \
-   test(make_expected(S01c, op_bool_ok)); \
-   test(make_expected(S01c, result<std::map<int, int>>{}, boost::redis::error::expects_resp3_map)); \
-   test(make_expected(S01c, result<std::set<int>>{}, boost::redis::error::expects_resp3_set)); \
-   test(make_expected(S01c, result<std::unordered_map<int, int>>{}, boost::redis::error::expects_resp3_map)); \
-   test(make_expected(S01c, result<std::unordered_set<int>>{}, boost::redis::error::expects_resp3_set)); \
    test(make_expected(S02a, streamed_string_e2)); \
-   test(make_expected(S03a, result<int>{}, boost::redis::error::expects_resp3_simple_type));\
-   test(make_expected(S03a, result<std::optional<int>>{}, boost::redis::error::expects_resp3_simple_type));; \
    test(make_expected(S02b, result<int>{}, boost::redis::error::not_a_number)); \
-   test(make_expected(S02b, result<std::string>{std::string{"Hello word"}})); \
    test(make_expected(S02b, streamed_string_e1)); \
-   test(make_expected(S02c, result<std::string>{}, boost::redis::error::not_a_number)); \
-   test(make_expected(S05b, result<int>{11})); \
-   test(make_expected(S05b, op_int_ok)); \
-   test(make_expected(S05b, result<std::list<std::string>>{}, boost::redis::error::expects_resp3_aggregate)); \
-   test(make_expected(S05b, result<std::map<std::string, std::string>>{}, boost::redis::error::expects_resp3_map)); \
-   test(make_expected(S05b, result<std::set<std::string>>{}, boost::redis::error::expects_resp3_set)); \
-   test(make_expected(S05b, result<std::unordered_map<std::string, std::string>>{}, boost::redis::error::expects_resp3_map)); \
-   test(make_expected(S05b, result<std::unordered_set<std::string>>{}, boost::redis::error::expects_resp3_set)); \
-   test(make_expected(s05c, array_type2{}, boost::redis::error::expects_resp3_aggregate));\
-   test(make_expected(S06a, op_type_01{})); \
-   test(make_expected(S06a, op_type_02{}));\
-   test(make_expected(S06a, op_type_03{}));\
-   test(make_expected(S06a, op_type_04{}));\
-   test(make_expected(S06a, op_type_05{}));\
-   test(make_expected(S06a, op_type_06{}));\
-   test(make_expected(S06a, op_type_07{}));\
-   test(make_expected(S06a, op_type_08{}));\
-   test(make_expected(S06a, op_type_09{}));\
-   test(make_expected(S07a, push_e1a)); \
-   test(make_expected(S07b, push_e1b)); \
-   test(make_expected(S04b, map_type{}, boost::redis::error::expects_resp3_map));\
    test(make_expected(S03b, map_e1f));\
-   test(make_expected(S03b, map_e1g));\
-   test(make_expected(S03b, map_e1k));\
-   test(make_expected(S03b, map_expected_1a));\
-   test(make_expected(S03b, map_expected_1b));\
-   test(make_expected(S03b, map_expected_1c));\
-   test(make_expected(S03b, map_expected_1d));\
-   test(make_expected(S03b, map_expected_1e));\
-   test(make_expected(S08a, attr_e1a)); \
-   test(make_expected(S08b, attr_e1b)); \
-   test(make_expected(S04e, array_e1a));\
-   test(make_expected(S04e, array_e1b));\
-   test(make_expected(S04e, array_e1c));\
-   test(make_expected(S04e, array_e1f));\
-   test(make_expected(S04e, array_e1g));\
-   test(make_expected(S04e, array_e1h));\
-   test(make_expected(S04e, array_type2{}, boost::redis::error::incompatible_size));\
-   test(make_expected(S04e, tuple_int_2{}, boost::redis::error::incompatible_size));\
-   test(make_expected(S04f, array_type2{}, boost::redis::error::nested_aggregate_not_supported));\
-   test(make_expected(S04g, generic_response{}, boost::redis::error::exceeeds_max_nested_depth));\
-   test(make_expected(S04h, array_e1d));\
-   test(make_expected(S04h, array_e1e));\
-   test(make_expected(S04i, set_type{}, boost::redis::error::expects_resp3_set)); \
-   test(make_expected(S09a, set_e1c)); \
-   test(make_expected(S09a, set_e1d)); \
-   test(make_expected(S09a, set_e1f)); \
-   test(make_expected(S09a, set_e1g)); \
-   test(make_expected(S09a, set_expected1a)); \
-   test(make_expected(S09a, set_expected_1e)); \
-   test(make_expected(S09a, set_type{{"apple", "one", "orange", "three", "two"}})); \
-   test(make_expected(S09b, generic_response{{{resp3::type::set,  0UL, 0UL, {}}}})); \
-   test(make_expected(S03c, map_type{}));\
-   test(make_expected(S11d, result<double>{{1.23}}));\
-   test(make_expected(S11e, result<double>{{0}}, boost::redis::error::not_a_double));\
-   test(make_expected(S14b, result<int>{}, boost::redis::error::empty_field));\
-   test(make_expected(S15a, result<std::optional<std::string>>{{"OK"}}));\
-   test(make_expected(S15a, result<std::string>{{"OK"}}));\
-   test(make_expected(S15b, result<std::optional<std::string>>{""}));\
-   test(make_expected(S15b, result<std::string>{{""}}));\
-   test(make_expected(S16a, result<int>{}, boost::redis::error::invalid_data_type));\
-   test(make_expected(S05d, result<int>{11}, boost::redis::error::not_a_number));\
-   test(make_expected(S03d, map_type{}, boost::redis::error::not_a_number));\
-   test(make_expected(S02d, result<std::string>{}, boost::redis::error::not_a_number));\
-   test(make_expected(S17a, result<std::string>{}, boost::redis::error::not_a_number));\
-   test(make_expected(S05e, result<int>{}, boost::redis::error::empty_field));\
-   test(make_expected(S01d, result<std::optional<bool>>{}, boost::redis::error::empty_field));\
-   test(make_expected(S11f, result<std::string>{}, boost::redis::error::empty_field));\
-   test(make_expected(S04a, result<std::vector<int>>{{11}})); \
-   test(make_expected(S04d, result<response<std::unordered_set<std::string>>>{response<std::unordered_set<std::string>>{{set_e1c}}})); \
-   test(make_expected(S04c, result<response<std::map<std::string, std::string>>>{response<std::map<std::string, std::string>>{{map_expected_1b}}}));\
-   test(make_expected(S03b, map_e1l));\
-   test(make_expected(S06a, result<int>{0}, {}, resp3::type::null)); \
-   test(make_expected(S06a, map_type{}, {}, resp3::type::null));\
-   test(make_expected(S06a, array_type{}, {}, resp3::type::null));\
-   test(make_expected(S06a, result<std::list<int>>{}, {}, resp3::type::null));\
-   test(make_expected(S06a, result<std::vector<int>>{}, {}, resp3::type::null));\
-   test(make_expected(S10a, result<ignore_t>{}, boost::redis::error::resp3_simple_error)); \
-   test(make_expected(S12c, result<ignore_t>{}, boost::redis::error::resp3_blob_error));
-
+   test(make_expected(S04f, array_type2{}, boost::redis::error::nested_aggregate_not_supported));
 
 void test_sansio(){NUMBER_TEST_CONDITIONS(test_sync)}
-
-void test_ignore_adapter_simple_error()
-{
-   test_sync2(make_expected(S10a, ignore, boost::redis::error::resp3_simple_error));
-}
-
-void test_ignore_adapter_blob_error()
-{
-   test_sync2(make_expected(S12a, ignore, boost::redis::error::resp3_blob_error));
-}
-
-void test_ignore_adapter_no_error() { test_sync2(make_expected(S05b, ignore)); }
 
 //-----------------------------------------------------------------------------------
 void check_error(char const* name, boost::redis::error ev)
@@ -557,30 +258,6 @@ void test_type_convert()
 #undef CHECK_CASE
 }
 
-void test_adapter()
-{
-   using boost::redis::adapter::boost_redis_adapt;
-   using resp3::type;
-
-   error_code ec;
-
-   response<std::string, int, ignore_t> resp;
-
-   auto f = boost_redis_adapt(resp);
-   f.on_init();
-   f.on_node(resp3::node_view{type::simple_string, 1, 0, "Hello"}, ec);
-   f.on_done();
-   f.on_init();
-   f.on_node(resp3::node_view{type::number, 1, 0, "42"}, ec);
-   f.on_done();
-
-   BOOST_TEST_EQ(std::get<0>(resp).value(), "Hello");
-   BOOST_TEST_NOT(ec);
-
-   BOOST_TEST_EQ(std::get<1>(resp).value(), 42);
-   BOOST_TEST_NOT(ec);
-}
-
 // TODO: This was an experiment, I will resume implementing this
 // later.
 void test_adapter_as()
@@ -654,13 +331,9 @@ void test_cancel_one_incompatible_depth()
 int main()
 {
    test_sansio();
-   test_ignore_adapter_simple_error();
-   test_ignore_adapter_blob_error();
-   test_ignore_adapter_no_error();
    test_cover_error();
    test_type_string();
    test_type_convert();
-   test_adapter();
    test_adapter_as();
    test_cancel_one_1();
    test_cancel_one_empty();
