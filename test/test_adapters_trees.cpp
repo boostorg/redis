@@ -497,6 +497,28 @@ void test_several_messages()
    }
 }
 
+// Parsing several messages into the same object, some of them errors.
+// Later success messages don't clear the error, and only the last error is stored
+template <class T>
+void do_test_several_messages_errors()
+{
+   result<T> value;
+
+   BOOST_TEST_EQ(do_parse("+message\r\n"sv, value), error_code());
+   BOOST_TEST_EQ(do_parse("-Error\r\n"sv, value), error_code());
+   BOOST_TEST_EQ(do_parse("+other data\r\n"sv, value), error_code());
+   BOOST_TEST_EQ(do_parse("-Different err\r\n"sv, value), error_code());
+   BOOST_TEST_EQ(do_parse("*1\r\n+last message\r\n"sv, value), error_code());
+
+   check_error(value, {type::simple_error, "Different err"});
+}
+
+void test_several_messages_errors()
+{
+   do_test_several_messages_errors<tree>();
+   do_test_several_messages_errors<flat_tree>();
+}
+
 // --- basic_tree with custom String and Allocator parameters ---
 // TODO: this is supposed to work but it doesn't. Recover this when it does.
 // template <class T>
@@ -568,6 +590,7 @@ int main()
    test_error_simple();
    test_error_nested();
    test_several_messages();
+   test_several_messages_errors();
    // test_basic_tree_smoke<resp3::basic_tree<custom_string>>();
    // test_basic_tree_smoke<custom_tree<std::string>>();
    // test_basic_tree_smoke<custom_tree<custom_string>>();
