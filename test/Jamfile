@@ -60,6 +60,7 @@ lib redis_test_common
         boost_redis.cpp
         common.cpp
         sansio_utils.cpp
+        std_operators.cpp
     : requirements $(requirements)
     : usage-requirements $(requirements)
 ;
@@ -94,6 +95,7 @@ local tests =
     test_push_parser
     test_config
     test_parser
+    test_adapters_partitions
     test_adapters_integrals
     test_adapters_double
     test_adapters_bool
