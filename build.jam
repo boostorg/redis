@@ -8,6 +8,7 @@ require-b2 5.2 ;
 constant boost_dependencies :
     /boost/asio//boost_asio
     /boost/assert//boost_assert
+    /boost/charconv//boost_charconv
     /boost/core//boost_core
     /boost/mp11//boost_mp11
     /boost/system//boost_system
