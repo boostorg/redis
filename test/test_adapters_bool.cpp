@@ -25,7 +25,7 @@
 using namespace boost::redis;
 using namespace std::literals;
 using boost::system::error_code;
-using boost::redis::test::do_test_error;
+using boost::redis::test::check_parse_error;
 using boost::redis::test::parse_and_check;
 
 namespace {
@@ -56,54 +56,54 @@ void test_other_resp3_types()
 void test_unrelated_resp3_types()
 {
    // array
-   do_test_error<bool>("*1\r\n#t\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<bool>("*1\r\n#t\r\n"sv, error::expects_resp3_simple_type);
 
    // push
-   do_test_error<bool>(">1\r\n#t\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<bool>(">1\r\n#t\r\n"sv, error::expects_resp3_simple_type);
 
    // set
-   do_test_error<bool>("~1\r\n#t\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<bool>("~1\r\n#t\r\n"sv, error::expects_resp3_simple_type);
 
    // map
-   do_test_error<bool>("%1\r\n#t\r\n#f\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<bool>("%1\r\n#t\r\n#f\r\n"sv, error::expects_resp3_simple_type);
 
    // attribute
-   do_test_error<bool>("|1\r\n#t\r\n#f\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<bool>("|1\r\n#t\r\n#f\r\n"sv, error::expects_resp3_simple_type);
 
    // TODO: we only check the first character, so these fail
    // // verbatim string
-   // do_test_error<bool>("=5\r\ntxt:t\r\n"sv, error::unexpected_bool_value);
+   // check_parse_error<bool>("=5\r\ntxt:t\r\n"sv, error::unexpected_bool_value);
 
    // // number
-   // do_test_error<bool>(":1\r\n"sv, error::unexpected_bool_value);
+   // check_parse_error<bool>(":1\r\n"sv, error::unexpected_bool_value);
 
    // // double
-   // do_test_error<bool>(",1.0\r\n"sv, error::unexpected_bool_value);
+   // check_parse_error<bool>(",1.0\r\n"sv, error::unexpected_bool_value);
 
    // // big number
-   // do_test_error<bool>("(1\r\n"sv, error::unexpected_bool_value);
+   // check_parse_error<bool>("(1\r\n"sv, error::unexpected_bool_value);
 }
 
 // A node with type boolean but containing rubbish yields an error.
 // The parser only validates the first character, so these tests add value.
 void test_bad_bool()
 {
-   do_test_error<bool>("#\r\n"sv, error::empty_field);
-   do_test_error<bool>("#x\r\n"sv, error::unexpected_bool_value);
-   do_test_error<bool>("#T\r\n"sv, error::unexpected_bool_value);
-   do_test_error<bool>("#1\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<bool>("#\r\n"sv, error::empty_field);
+   check_parse_error<bool>("#x\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<bool>("#T\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<bool>("#1\r\n"sv, error::unexpected_bool_value);
 
    // TODO: only the first character is checked, so these are accepted
    // Accepting these may make sense for strings, but is a protocol violation for bools
-   // do_test_error<bool>("#true\r\n"sv, error::unexpected_bool_value);
-   // do_test_error<bool>("#ff\r\n"sv, error::unexpected_bool_value);
-   // do_test_error<bool>("#t\0\r\n"sv, error::unexpected_bool_value);
+   // check_parse_error<bool>("#true\r\n"sv, error::unexpected_bool_value);
+   // check_parse_error<bool>("#ff\r\n"sv, error::unexpected_bool_value);
+   // check_parse_error<bool>("#t\0\r\n"sv, error::unexpected_bool_value);
 
    // TODO: regression test for a bug. Strings are accepted for compatibility (see above),
    // but the parser doesn't validate their contents, so an empty bulk string
    // reaches the bool converter, which dereferences node.value.data() without
    // checking its size (out-of-bounds read). This should fail with empty_field.
-   // do_test_error<bool>("$0\r\n\r\n"sv, error::empty_field);
+   // check_parse_error<bool>("$0\r\n\r\n"sv, error::empty_field);
 }
 
 }  // namespace

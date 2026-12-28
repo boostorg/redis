@@ -55,12 +55,12 @@ void do_test_success(
 }
 
 template <class T>
-void do_test_optional_error(
+void do_test_error(
    std::string_view input,
    error_code expected,
    boost::source_location loc = BOOST_CURRENT_LOCATION)
 {
-   boost::redis::test::do_test_error<std::optional<T>>(input, expected, loc);
+   boost::redis::test::check_parse_error<std::optional<T>>(input, expected, loc);
 }
 
 // optional<T> works, and the usual conversions apply
@@ -155,18 +155,18 @@ void test_null()
 void test_error()
 {
    // Scalars
-   do_test_optional_error<int>("+abc\r\n"sv, error::not_a_number);
-   do_test_optional_error<double>("+abc\r\n"sv, error::not_a_double);
-   do_test_optional_error<int>("*1\r\n:1\r\n"sv, error::expects_resp3_simple_type);
-   do_test_optional_error<std::string>("%1\r\n+a\r\n+b\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<int>("+abc\r\n"sv, error::not_a_number);
+   do_test_error<double>("+abc\r\n"sv, error::not_a_double);
+   do_test_error<int>("*1\r\n:1\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>("%1\r\n+a\r\n+b\r\n"sv, error::expects_resp3_simple_type);
 
    // Containers
-   do_test_optional_error<std::list<std::string>>("+ab\r\n"sv, error::expects_resp3_aggregate);
-   do_test_optional_error<std::set<std::string>>("*1\r\n+ab\r\n"sv, error::expects_resp3_set);
-   do_test_optional_error<std::map<std::string, int>>("+ab\r\n"sv, error::expects_resp3_map);
-   do_test_optional_error<std::vector<int>>("*2\r\n:1\r\n+abc\r\n"sv, error::not_a_number);
-   do_test_optional_error<std::vector<int>>("*2\r\n:1\r\n_\r\n"sv, error::resp3_null);
-   do_test_optional_error<std::array<int, 2>>("*1\r\n:1\r\n"sv, error::incompatible_size);
+   do_test_error<std::list<std::string>>("+ab\r\n"sv, error::expects_resp3_aggregate);
+   do_test_error<std::set<std::string>>("*1\r\n+ab\r\n"sv, error::expects_resp3_set);
+   do_test_error<std::map<std::string, int>>("+ab\r\n"sv, error::expects_resp3_map);
+   do_test_error<std::vector<int>>("*2\r\n:1\r\n+abc\r\n"sv, error::not_a_number);
+   do_test_error<std::vector<int>>("*2\r\n:1\r\n_\r\n"sv, error::resp3_null);
+   do_test_error<std::array<int, 2>>("*1\r\n:1\r\n"sv, error::incompatible_size);
 }
 
 }  // namespace

@@ -28,7 +28,7 @@ using namespace boost::redis;
 using namespace std::literals;
 using boost::system::error_code;
 using boost::redis::test::do_parse;
-using boost::redis::test::do_test_error;
+using boost::redis::test::check_parse_error;
 using boost::redis::test::parse_and_check;
 
 namespace {
@@ -99,49 +99,49 @@ void test_other_resp3_types()
 void test_unrelated_resp3_types()
 {
    // array
-   do_test_error<double>("*1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<double>("*1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
 
    // push
-   do_test_error<double>(">1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<double>(">1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
 
    // set
-   do_test_error<double>("~1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<double>("~1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
 
    // map
-   do_test_error<double>("%1\r\n,4.2\r\n,4.3\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<double>("%1\r\n,4.2\r\n,4.3\r\n"sv, error::expects_resp3_simple_type);
 
    // attribute
-   do_test_error<double>("|1\r\n,4.2\r\n,4.3\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<double>("|1\r\n,4.2\r\n,4.3\r\n"sv, error::expects_resp3_simple_type);
 
    // number
    // TODO: this should likely fail. We should look at the type in the node.
-   // do_test_error<double>(":42\r\n"sv, error::not_a_double);
+   // check_parse_error<double>(":42\r\n"sv, error::not_a_double);
 
    // big number
    // TODO: this should likely fail. We should look at the type in the node.
-   // do_test_error<double>("(1234\r\n"sv, error::not_a_double);
+   // check_parse_error<double>("(1234\r\n"sv, error::not_a_double);
 
    // boolean
-   do_test_error<double>("#t\r\n"sv, error::not_a_double);
-   do_test_error<double>("#f\r\n"sv, error::not_a_double);
+   check_parse_error<double>("#t\r\n"sv, error::not_a_double);
+   check_parse_error<double>("#f\r\n"sv, error::not_a_double);
 
    // verbatim string
-   do_test_error<double>("=7\r\ntxt:4.2\r\n"sv, error::not_a_double);
+   check_parse_error<double>("=7\r\ntxt:4.2\r\n"sv, error::not_a_double);
 }
 
 // A node with type number but containing rubbish yields an error.
 // The parser can't fully validate the number, so these tests add value.
 void test_bad_double()
 {
-   do_test_error<double>(",1.2e999\r\n"sv, error::not_a_double);
-   do_test_error<double>(",\r\n"sv, error::empty_field);
-   do_test_error<double>(",0xabdc\r\n"sv, error::not_a_double);
-   do_test_error<double>(",gibberish\r\n"sv, error::not_a_double);
-   do_test_error<double>(",4.2trailing_chars\r\n"sv, error::not_a_double);
-   do_test_error<double>(",\0\r\n"sv, error::not_a_double);
-   do_test_error<double>(",++4.2\r\n"sv, error::not_a_double);
-   do_test_error<double>(",+-4.2\r\n"sv, error::not_a_double);
-   do_test_error<double>("$0\r\n\r\n"sv, error::not_a_double);
+   check_parse_error<double>(",1.2e999\r\n"sv, error::not_a_double);
+   check_parse_error<double>(",\r\n"sv, error::empty_field);
+   check_parse_error<double>(",0xabdc\r\n"sv, error::not_a_double);
+   check_parse_error<double>(",gibberish\r\n"sv, error::not_a_double);
+   check_parse_error<double>(",4.2trailing_chars\r\n"sv, error::not_a_double);
+   check_parse_error<double>(",\0\r\n"sv, error::not_a_double);
+   check_parse_error<double>(",++4.2\r\n"sv, error::not_a_double);
+   check_parse_error<double>(",+-4.2\r\n"sv, error::not_a_double);
+   check_parse_error<double>("$0\r\n\r\n"sv, error::not_a_double);
 }
 
 }  // namespace

@@ -28,7 +28,7 @@ using namespace boost::redis;
 using namespace std::literals;
 using boost::system::error_code;
 using boost::redis::test::custom_allocator;
-using boost::redis::test::do_test_error;
+using boost::redis::test::check_parse_error;
 using boost::redis::test::parse_and_check;
 
 namespace {
@@ -107,24 +107,24 @@ void test_empty()
 void test_aggregates()
 {
    // array
-   do_test_error<std::string>("*1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error<std::string>("*0\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<std::string>("*1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<std::string>("*0\r\n"sv, error::expects_resp3_simple_type);
 
    // push
-   do_test_error<std::string>(">1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error<std::string>(">0\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<std::string>(">1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<std::string>(">0\r\n"sv, error::expects_resp3_simple_type);
 
    // set
-   do_test_error<std::string>("~1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error<std::string>("~0\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<std::string>("~1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<std::string>("~0\r\n"sv, error::expects_resp3_simple_type);
 
    // map
-   do_test_error<std::string>("%1\r\n+hello\r\n+world\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error<std::string>("%0\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<std::string>("%1\r\n+hello\r\n+world\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<std::string>("%0\r\n"sv, error::expects_resp3_simple_type);
 
    // attribute
-   do_test_error<std::string>("|1\r\n+hello\r\n+world\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error<std::string>("|0\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<std::string>("|1\r\n+hello\r\n+world\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<std::string>("|0\r\n"sv, error::expects_resp3_simple_type);
 }
 
 }  // namespace

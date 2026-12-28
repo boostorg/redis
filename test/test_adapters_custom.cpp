@@ -28,7 +28,7 @@ using namespace boost::redis;
 using namespace std::literals;
 using boost::redis::test::custom_error;
 using boost::redis::test::custom_value;
-using boost::redis::test::do_test_error;
+using boost::redis::test::check_parse_error;
 using boost::redis::test::parse_and_check;
 
 // User-defined types can be used with the adapters by defining
@@ -60,27 +60,27 @@ void test_success()
 // Errors reported by boost_redis_from_bulk are propagated
 void test_error()
 {
-   do_test_error<custom_value>("+error\r\n"sv, custom_error);
-   do_test_error<custom_value>("$5\r\nerror\r\n"sv, custom_error);
+   check_parse_error<custom_value>("+error\r\n"sv, custom_error);
+   check_parse_error<custom_value>("$5\r\nerror\r\n"sv, custom_error);
 }
 
 // Aggregate types are rejected before calling boost_redis_from_bulk
 void test_incompatible_types()
 {
    // array
-   do_test_error<custom_value>("*1\r\n+abc\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<custom_value>("*1\r\n+abc\r\n"sv, error::expects_resp3_simple_type);
 
    // push
-   do_test_error<custom_value>(">1\r\n+abc\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<custom_value>(">1\r\n+abc\r\n"sv, error::expects_resp3_simple_type);
 
    // set
-   do_test_error<custom_value>("~1\r\n+abc\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<custom_value>("~1\r\n+abc\r\n"sv, error::expects_resp3_simple_type);
 
    // map
-   do_test_error<custom_value>("%1\r\n+abc\r\n+def\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<custom_value>("%1\r\n+abc\r\n+def\r\n"sv, error::expects_resp3_simple_type);
 
    // attribute
-   do_test_error<custom_value>("|1\r\n+abc\r\n+def\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<custom_value>("|1\r\n+abc\r\n+def\r\n"sv, error::expects_resp3_simple_type);
 }
 
 }  // namespace

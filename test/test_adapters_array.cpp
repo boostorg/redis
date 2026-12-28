@@ -36,7 +36,7 @@ using namespace std::literals;
 using boost::system::error_code;
 using boost::redis::test::custom_allocator;
 using boost::redis::test::custom_value;
-using boost::redis::test::do_test_error;
+using boost::redis::test::check_parse_error;
 using boost::redis::test::parse_and_check;
 
 // Arrays (and other aggregates) can be received in the following data types:
@@ -175,14 +175,14 @@ void test_array()
 template <class T>
 void test_not_an_aggregate()
 {
-   do_test_error<T>("+ab\r\n"sv, error::expects_resp3_aggregate);            // simple_string
-   do_test_error<T>(":42\r\n"sv, error::expects_resp3_aggregate);            // number
-   do_test_error<T>(",4.2\r\n"sv, error::expects_resp3_aggregate);           // doublean
-   do_test_error<T>("#t\r\n"sv, error::expects_resp3_aggregate);             // boolean
-   do_test_error<T>("(1234\r\n"sv, error::expects_resp3_aggregate);          // big_number
-   do_test_error<T>("=7\r\ntxt:abc\r\n"sv, error::expects_resp3_aggregate);  // verbatim_string
-   do_test_error<T>("$2\r\nab\r\n"sv, error::expects_resp3_aggregate);       // blob_string
-   do_test_error<T>(";2\r\nab\r\n"sv, error::expects_resp3_aggregate);       // streamed_string_part
+   check_parse_error<T>("+ab\r\n"sv, error::expects_resp3_aggregate);            // simple_string
+   check_parse_error<T>(":42\r\n"sv, error::expects_resp3_aggregate);            // number
+   check_parse_error<T>(",4.2\r\n"sv, error::expects_resp3_aggregate);           // doublean
+   check_parse_error<T>("#t\r\n"sv, error::expects_resp3_aggregate);             // boolean
+   check_parse_error<T>("(1234\r\n"sv, error::expects_resp3_aggregate);          // big_number
+   check_parse_error<T>("=7\r\ntxt:abc\r\n"sv, error::expects_resp3_aggregate);  // verbatim_string
+   check_parse_error<T>("$2\r\nab\r\n"sv, error::expects_resp3_aggregate);       // blob_string
+   check_parse_error<T>(";2\r\nab\r\n"sv, error::expects_resp3_aggregate);  // streamed_string_part
 }
 
 // Streamed strings are not aggregates, either
@@ -190,52 +190,54 @@ void test_streamed_string_not_an_aggregate()
 {
    constexpr auto input = "$?\r\n;2\r\nab\r\n;0\r\n"sv;
 
-   do_test_error<std::array<std::string, 1>>(input, error::expects_resp3_aggregate);
+   check_parse_error<std::array<std::string, 1>>(input, error::expects_resp3_aggregate);
 
    // TODO: streamed strings are accepted as if they were an aggregate:
    // the streamed_string node has depth 1 and is not an aggregate, so the depth check doesn't catch it
-   // do_test_error<std::list<std::string>>(input, error::expects_resp3_aggregate);
-   // do_test_error<std::deque<std::string>>(input, error::expects_resp3_aggregate);
-   // do_test_error<std::vector<std::string>>(input, error::expects_resp3_aggregate);
+   // check_parse_error<std::list<std::string>>(input, error::expects_resp3_aggregate);
+   // check_parse_error<std::deque<std::string>>(input, error::expects_resp3_aggregate);
+   // check_parse_error<std::vector<std::string>>(input, error::expects_resp3_aggregate);
 }
 
 // If an element fails parsing, the error is propagated
 template <class T>
 void test_values_error()
 {
-   do_test_error<T>("*2\r\n:1\r\n+abc\r\n"sv, error::not_a_number);
-   do_test_error<T>("*2\r\n:1\r\n#t\r\n"sv, error::not_a_number);
-   do_test_error<T>("*2\r\n:1\r\n_\r\n"sv, error::resp3_null);
+   check_parse_error<T>("*2\r\n:1\r\n+abc\r\n"sv, error::not_a_number);
+   check_parse_error<T>("*2\r\n:1\r\n#t\r\n"sv, error::not_a_number);
+   check_parse_error<T>("*2\r\n:1\r\n_\r\n"sv, error::resp3_null);
 }
 
 // std::array: the input size must match the array size
 void test_array_size()
 {
-   do_test_error<std::array<int, 2>>("*3\r\n:1\r\n:2\r\n:3\r\n"sv, error::incompatible_size);
-   do_test_error<std::array<int, 2>>("%2\r\n:1\r\n:2\r\n:3\r\n:4\r\n"sv, error::incompatible_size);
-   do_test_error<std::array<int, 2>>("*1\r\n:1\r\n"sv, error::incompatible_size);
-   do_test_error<std::array<int, 2>>("*0\r\n"sv, error::incompatible_size);
+   check_parse_error<std::array<int, 2>>("*3\r\n:1\r\n:2\r\n:3\r\n"sv, error::incompatible_size);
+   check_parse_error<std::array<int, 2>>(
+      "%2\r\n:1\r\n:2\r\n:3\r\n:4\r\n"sv,
+      error::incompatible_size);
+   check_parse_error<std::array<int, 2>>("*1\r\n:1\r\n"sv, error::incompatible_size);
+   check_parse_error<std::array<int, 2>>("*0\r\n"sv, error::incompatible_size);
 }
 
 // Nested aggregates are not supported
 void test_nested_aggregate()
 {
    // std::array issues an error
-   do_test_error<std::array<std::string, 1>>(
+   check_parse_error<std::array<std::string, 1>>(
       "*1\r\n*1\r\n$2\r\nab\r\n"sv,
       error::nested_aggregate_not_supported);
-   do_test_error<std::array<int, 2>>(
+   check_parse_error<std::array<int, 2>>(
       "*2\r\n:1\r\n*1\r\n:2\r\n"sv,
       error::nested_aggregate_not_supported);
-   do_test_error<std::array<int, 2>>(
+   check_parse_error<std::array<int, 2>>(
       "*2\r\n:1\r\n%1\r\n:2\r\n:3\r\n"sv,
       error::nested_aggregate_not_supported);
 
    // TODO: dynamically-sized containers accept nested aggregates, flattening them
    // (e.g. this yields {1, 2}). They should probably fail, like std::array does.
-   // do_test_error<std::vector<int>>("*2\r\n:1\r\n*1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
-   // do_test_error<std::list<int>>("*2\r\n:1\r\n*1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
-   // do_test_error<std::deque<int>>("*2\r\n:1\r\n*1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
+   // check_parse_error<std::vector<int>>("*2\r\n:1\r\n*1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
+   // check_parse_error<std::list<int>>("*2\r\n:1\r\n*1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
+   // check_parse_error<std::deque<int>>("*2\r\n:1\r\n*1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
 }
 
 }  // namespace

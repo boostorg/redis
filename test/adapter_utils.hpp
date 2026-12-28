@@ -73,7 +73,7 @@ void parse_and_check(
 
 // Checks that parsing input into a response<T> fails with the expected error code
 template <class T>
-void do_test_error(
+void check_parse_error(
    std::string_view input,
    system::error_code expected,
    source_location loc = BOOST_CURRENT_LOCATION)

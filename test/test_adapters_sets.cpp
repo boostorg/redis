@@ -37,7 +37,7 @@ using boost::redis::test::custom_allocator;
 using boost::redis::test::custom_equal;
 using boost::redis::test::custom_hash;
 using boost::redis::test::custom_value;
-using boost::redis::test::do_test_error;
+using boost::redis::test::check_parse_error;
 using boost::redis::test::parse_and_check;
 
 // Sets can be received in the following data types:
@@ -137,24 +137,24 @@ void test_unrelated_resp3_types()
    using T = Set<std::string>;
 
    // aggregates
-   do_test_error<T>("*2\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_set);  // array
-   do_test_error<T>(">2\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_set);  // push
-   do_test_error<T>("%1\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_set);  // map
-   do_test_error<T>("|1\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_set);  // attribute
+   check_parse_error<T>("*2\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_set);  // array
+   check_parse_error<T>(">2\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_set);  // push
+   check_parse_error<T>("%1\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_set);  // map
+   check_parse_error<T>("|1\r\n+ab\r\n+cd\r\n"sv, error::expects_resp3_set);  // attribute
 
    // simple types
-   do_test_error<T>("+ab\r\n"sv, error::expects_resp3_set);            // simple_string
-   do_test_error<T>(":42\r\n"sv, error::expects_resp3_set);            // number
-   do_test_error<T>(",4.2\r\n"sv, error::expects_resp3_set);           // doublean
-   do_test_error<T>("#t\r\n"sv, error::expects_resp3_set);             // boolean
-   do_test_error<T>("(1234\r\n"sv, error::expects_resp3_set);          // big_number
-   do_test_error<T>("=7\r\ntxt:abc\r\n"sv, error::expects_resp3_set);  // verbatim_string
-   do_test_error<T>("$2\r\nab\r\n"sv, error::expects_resp3_set);       // blob_string
-   do_test_error<T>(";2\r\nab\r\n"sv, error::expects_resp3_set);       // streamed_string_part
+   check_parse_error<T>("+ab\r\n"sv, error::expects_resp3_set);            // simple_string
+   check_parse_error<T>(":42\r\n"sv, error::expects_resp3_set);            // number
+   check_parse_error<T>(",4.2\r\n"sv, error::expects_resp3_set);           // doublean
+   check_parse_error<T>("#t\r\n"sv, error::expects_resp3_set);             // boolean
+   check_parse_error<T>("(1234\r\n"sv, error::expects_resp3_set);          // big_number
+   check_parse_error<T>("=7\r\ntxt:abc\r\n"sv, error::expects_resp3_set);  // verbatim_string
+   check_parse_error<T>("$2\r\nab\r\n"sv, error::expects_resp3_set);       // blob_string
+   check_parse_error<T>(";2\r\nab\r\n"sv, error::expects_resp3_set);       // streamed_string_part
 
    // TODO: streamed strings are accepted as if they were a set:
    // the streamed_string node has depth 1 and is not an aggregate, so the depth check doesn't catch it
-   // do_test_error<T>("$?\r\n;2\r\nab\r\n;0\r\n"sv, error::expects_resp3_set);  // streamed_string
+   // check_parse_error<T>("$?\r\n;2\r\nab\r\n;0\r\n"sv, error::expects_resp3_set);  // streamed_string
 }
 
 // If an element fails parsing, the error is propagated
@@ -163,14 +163,14 @@ void test_values_error()
 {
    using T = Set<int>;
 
-   do_test_error<T>("~2\r\n:1\r\n+abc\r\n"sv, error::not_a_number);
-   do_test_error<T>("~2\r\n:1\r\n#t\r\n"sv, error::not_a_number);
-   do_test_error<T>("~2\r\n:1\r\n_\r\n"sv, error::resp3_null);
+   check_parse_error<T>("~2\r\n:1\r\n+abc\r\n"sv, error::not_a_number);
+   check_parse_error<T>("~2\r\n:1\r\n#t\r\n"sv, error::not_a_number);
+   check_parse_error<T>("~2\r\n:1\r\n_\r\n"sv, error::resp3_null);
    // TODO: I'm not convinced that this is the right error code
-   do_test_error<T>("~2\r\n:1\r\n*1\r\n:2\r\n"sv, error::expects_resp3_set);
+   check_parse_error<T>("~2\r\n:1\r\n*1\r\n:2\r\n"sv, error::expects_resp3_set);
    // TODO: nested aggregates should probably yield nested_aggregate_not_supported, like std::array.
    // Nested non-sets yield expects_resp3_set, and nested sets are accepted and flattened (this yields {1, 2})
-   // do_test_error<T>("~2\r\n:1\r\n~1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
+   // check_parse_error<T>("~2\r\n:1\r\n~1\r\n:2\r\n"sv, error::nested_aggregate_not_supported);
 }
 
 }  // namespace

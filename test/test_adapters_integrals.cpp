@@ -28,7 +28,7 @@
 using namespace boost::redis;
 using namespace std::literals;
 using boost::system::error_code;
-using boost::redis::test::do_test_error;
+using boost::redis::test::check_parse_error;
 using boost::redis::test::parse_and_check;
 
 namespace {
@@ -151,144 +151,154 @@ void test_out_of_range()
 {
    // Fixed-width types: max + 1 and min - 1
    // int8_t
-   do_test_error<std::int8_t>(":128\r\n"sv, error::not_a_number);
-   do_test_error<std::int8_t>(":-129\r\n"sv, error::not_a_number);
+   check_parse_error<std::int8_t>(":128\r\n"sv, error::not_a_number);
+   check_parse_error<std::int8_t>(":-129\r\n"sv, error::not_a_number);
 
    // int16_t
-   do_test_error<std::int16_t>(":32768\r\n"sv, error::not_a_number);
-   do_test_error<std::int16_t>(":-32769\r\n"sv, error::not_a_number);
+   check_parse_error<std::int16_t>(":32768\r\n"sv, error::not_a_number);
+   check_parse_error<std::int16_t>(":-32769\r\n"sv, error::not_a_number);
 
    // int32_t
-   do_test_error<std::int32_t>(":2147483648\r\n"sv, error::not_a_number);
-   do_test_error<std::int32_t>(":-2147483649\r\n"sv, error::not_a_number);
+   check_parse_error<std::int32_t>(":2147483648\r\n"sv, error::not_a_number);
+   check_parse_error<std::int32_t>(":-2147483649\r\n"sv, error::not_a_number);
 
    // int64_t
-   do_test_error<std::int64_t>(":9223372036854775808\r\n"sv, error::not_a_number);
-   do_test_error<std::int64_t>(":-9223372036854775809\r\n"sv, error::not_a_number);
+   check_parse_error<std::int64_t>(":9223372036854775808\r\n"sv, error::not_a_number);
+   check_parse_error<std::int64_t>(":-9223372036854775809\r\n"sv, error::not_a_number);
 
    // uint8_t
-   do_test_error<std::uint8_t>(":256\r\n"sv, error::not_a_number);
-   do_test_error<std::uint8_t>(":-1\r\n"sv, error::not_a_number);
+   check_parse_error<std::uint8_t>(":256\r\n"sv, error::not_a_number);
+   check_parse_error<std::uint8_t>(":-1\r\n"sv, error::not_a_number);
 
    // uint16_t
-   do_test_error<std::uint16_t>(":65536\r\n"sv, error::not_a_number);
-   do_test_error<std::uint16_t>(":-1\r\n"sv, error::not_a_number);
+   check_parse_error<std::uint16_t>(":65536\r\n"sv, error::not_a_number);
+   check_parse_error<std::uint16_t>(":-1\r\n"sv, error::not_a_number);
 
    // uint32_t
-   do_test_error<std::uint32_t>(":4294967296\r\n"sv, error::not_a_number);
-   do_test_error<std::uint32_t>(":-1\r\n"sv, error::not_a_number);
+   check_parse_error<std::uint32_t>(":4294967296\r\n"sv, error::not_a_number);
+   check_parse_error<std::uint32_t>(":-1\r\n"sv, error::not_a_number);
 
    // uint64_t
-   do_test_error<std::uint64_t>(":18446744073709551616\r\n"sv, error::not_a_number);
-   do_test_error<std::uint64_t>(":-1\r\n"sv, error::not_a_number);
+   check_parse_error<std::uint64_t>(":18446744073709551616\r\n"sv, error::not_a_number);
+   check_parse_error<std::uint64_t>(":-1\r\n"sv, error::not_a_number);
 
    // Types with unspecified width: a value that doesn't fit in any integral type
    // (> 2^128) and, for unsigned types, -1
 
    // signed char
-   do_test_error<signed char>(
+   check_parse_error<signed char>(
       ":100000000000000000000000000000000000000000\r\n"sv,
       error::not_a_number);
-   do_test_error<signed char>(
+   check_parse_error<signed char>(
       ":-100000000000000000000000000000000000000000\r\n"sv,
       error::not_a_number);
 
    // unsigned char
-   do_test_error<unsigned char>(
+   check_parse_error<unsigned char>(
       ":100000000000000000000000000000000000000000\r\n"sv,
       error::not_a_number);
-   do_test_error<unsigned char>(":-1\r\n"sv, error::not_a_number);
+   check_parse_error<unsigned char>(":-1\r\n"sv, error::not_a_number);
 
    // short
-   do_test_error<short>(":100000000000000000000000000000000000000000\r\n"sv, error::not_a_number);
-   do_test_error<short>(":-100000000000000000000000000000000000000000\r\n"sv, error::not_a_number);
+   check_parse_error<short>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   check_parse_error<short>(
+      ":-100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
 
    // unsigned short
-   do_test_error<unsigned short>(
+   check_parse_error<unsigned short>(
       ":100000000000000000000000000000000000000000\r\n"sv,
       error::not_a_number);
-   do_test_error<unsigned short>(":-1\r\n"sv, error::not_a_number);
+   check_parse_error<unsigned short>(":-1\r\n"sv, error::not_a_number);
 
    // int
-   do_test_error<int>(":100000000000000000000000000000000000000000\r\n"sv, error::not_a_number);
-   do_test_error<int>(":-100000000000000000000000000000000000000000\r\n"sv, error::not_a_number);
+   check_parse_error<int>(":100000000000000000000000000000000000000000\r\n"sv, error::not_a_number);
+   check_parse_error<int>(
+      ":-100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
 
    // unsigned int
-   do_test_error<unsigned int>(
+   check_parse_error<unsigned int>(
       ":100000000000000000000000000000000000000000\r\n"sv,
       error::not_a_number);
-   do_test_error<unsigned int>(":-1\r\n"sv, error::not_a_number);
+   check_parse_error<unsigned int>(":-1\r\n"sv, error::not_a_number);
 
    // long
-   do_test_error<long>(":100000000000000000000000000000000000000000\r\n"sv, error::not_a_number);
-   do_test_error<long>(":-100000000000000000000000000000000000000000\r\n"sv, error::not_a_number);
+   check_parse_error<long>(
+      ":100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
+   check_parse_error<long>(
+      ":-100000000000000000000000000000000000000000\r\n"sv,
+      error::not_a_number);
 
    // unsigned long
-   do_test_error<unsigned long>(
+   check_parse_error<unsigned long>(
       ":100000000000000000000000000000000000000000\r\n"sv,
       error::not_a_number);
-   do_test_error<unsigned long>(":-1\r\n"sv, error::not_a_number);
+   check_parse_error<unsigned long>(":-1\r\n"sv, error::not_a_number);
 
    // long long
-   do_test_error<long long>(
+   check_parse_error<long long>(
       ":100000000000000000000000000000000000000000\r\n"sv,
       error::not_a_number);
-   do_test_error<long long>(
+   check_parse_error<long long>(
       ":-100000000000000000000000000000000000000000\r\n"sv,
       error::not_a_number);
 
    // unsigned long long
-   do_test_error<unsigned long long>(
+   check_parse_error<unsigned long long>(
       ":100000000000000000000000000000000000000000\r\n"sv,
       error::not_a_number);
-   do_test_error<unsigned long long>(":-1\r\n"sv, error::not_a_number);
+   check_parse_error<unsigned long long>(":-1\r\n"sv, error::not_a_number);
 }
 
 // Unrelated RESP3 types cause errors
 void test_unrelated_resp3_types()
 {
    // array
-   do_test_error<int>("*1\r\n:42\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<int>("*1\r\n:42\r\n"sv, error::expects_resp3_simple_type);
 
    // push
-   do_test_error<int>(">1\r\n:42\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<int>(">1\r\n:42\r\n"sv, error::expects_resp3_simple_type);
 
    // set
-   do_test_error<int>("~1\r\n:42\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<int>("~1\r\n:42\r\n"sv, error::expects_resp3_simple_type);
 
    // map
-   do_test_error<int>("%1\r\n:42\r\n:43\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<int>("%1\r\n:42\r\n:43\r\n"sv, error::expects_resp3_simple_type);
 
    // attribute
-   do_test_error<int>("|1\r\n:42\r\n:43\r\n"sv, error::expects_resp3_simple_type);
+   check_parse_error<int>("|1\r\n:42\r\n:43\r\n"sv, error::expects_resp3_simple_type);
 
    // doublean
-   do_test_error<int>(",1.5\r\n"sv, error::not_a_number);
-   do_test_error<int>(",inf\r\n"sv, error::not_a_number);
+   check_parse_error<int>(",1.5\r\n"sv, error::not_a_number);
+   check_parse_error<int>(",inf\r\n"sv, error::not_a_number);
    // TODO: this should likely fail. We should look at the type in the node.
    // do_test_integrals_error<int>(",1\r\n"sv, error::not_a_number);
 
    // boolean
-   do_test_error<int>("#t\r\n"sv, error::not_a_number);
-   do_test_error<int>("#f\r\n"sv, error::not_a_number);
+   check_parse_error<int>("#t\r\n"sv, error::not_a_number);
+   check_parse_error<int>("#f\r\n"sv, error::not_a_number);
 
    // verbatim string
-   do_test_error<int>("=8\r\ntxt:1234\r\n"sv, error::not_a_number);
+   check_parse_error<int>("=8\r\ntxt:1234\r\n"sv, error::not_a_number);
 }
 
 // A node with type number but containing rubbish yields an error.
 // The parser can't fully validate the number, so these tests add value.
 void test_bad_number()
 {
-   do_test_error<int>(":\r\n"sv, error::empty_field);
-   do_test_error<int>(":0xabdc\r\n"sv, error::not_a_number);
-   do_test_error<int>(":gibberish\r\n"sv, error::not_a_number);
-   do_test_error<int>(":42trailing_chars\r\n"sv, error::not_a_number);
-   do_test_error<int>(":\0\r\n"sv, error::not_a_number);
-   do_test_error<int>(":++42\r\n"sv, error::not_a_number);
-   do_test_error<int>(":+-42\r\n"sv, error::not_a_number);
-   do_test_error<int>("$0\r\n\r\n"sv, error::not_a_number);
-   do_test_error<int>(
+   check_parse_error<int>(":\r\n"sv, error::empty_field);
+   check_parse_error<int>(":0xabdc\r\n"sv, error::not_a_number);
+   check_parse_error<int>(":gibberish\r\n"sv, error::not_a_number);
+   check_parse_error<int>(":42trailing_chars\r\n"sv, error::not_a_number);
+   check_parse_error<int>(":\0\r\n"sv, error::not_a_number);
+   check_parse_error<int>(":++42\r\n"sv, error::not_a_number);
+   check_parse_error<int>(":+-42\r\n"sv, error::not_a_number);
+   check_parse_error<int>("$0\r\n\r\n"sv, error::not_a_number);
+   check_parse_error<int>(
       "$?\r\n;4\r\nHell\r\n;5\r\no wor\r\n;1\r\nd\r\n;0\r\n"sv,
       error::not_a_number);
 }
