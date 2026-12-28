@@ -6,6 +6,15 @@
 // file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 //
 
+#include <boost/config.hpp>
+
+// TODO: MSVC reports unreachable code in array_impl::on_node for std::array<T, 0>,
+// because at() always throws. This must be placed before including the adapters,
+// since the warning is issued during code generation.
+#ifdef BOOST_MSVC
+#pragma warning(disable : 4702)
+#endif
+
 #include <boost/redis/adapter/adapt.hpp>
 #include <boost/redis/adapter/result.hpp>
 #include <boost/redis/error.hpp>
