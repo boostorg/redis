@@ -95,7 +95,7 @@ void test_different_adapters()
    auto const& [c0, c1, c2, c3, c4, c5] = resp;
    BOOST_TEST_EQ(c0, result<std::string>("OK"));
    BOOST_TEST_EQ(c1, result<int>(42));
-   BOOST_TEST_EQ(c2, result<std::vector<std::string>>({"a", "b"}));
+   BOOST_TEST_EQ(c2, result<std::vector<std::string>>(std::vector<std::string>{"a", "b"}));
    BOOST_TEST_EQ(
       c3,
       (result<std::map<std::string, int>>({
@@ -154,7 +154,7 @@ void test_repeated_adapters_aggregates()
    auto const& [c0, c1, c2] = resp;
    BOOST_TEST_EQ(c0, result<std::vector<std::string>>({"a"}));
    BOOST_TEST_EQ(c1, result<std::vector<std::string>>({}));
-   BOOST_TEST_EQ(c2, result<std::vector<std::string>>({"b", "c"}));
+   BOOST_TEST_EQ(c2, result<std::vector<std::string>>(std::vector<std::string>{"b", "c"}));
 }
 
 // An empty command reply doesn't consume the messages that follow it
@@ -217,7 +217,7 @@ void test_error_several_commands()
    BOOST_TEST_EQ(
       c0,
       result<std::vector<std::string>>(adapter::error{resp3::type::simple_error, "ERR a"}));
-   BOOST_TEST_EQ(c1, result<std::vector<std::string>>({"a", "b"}));
+   BOOST_TEST_EQ(c1, result<std::vector<std::string>>(std::vector<std::string>{"a", "b"}));
    BOOST_TEST_EQ(c2, result<std::string>(adapter::error{resp3::type::blob_error, "ERR b"}));
    BOOST_TEST_EQ(
       c3,
