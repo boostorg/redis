@@ -26,7 +26,6 @@
 
 using namespace boost::redis;
 using namespace std::literals;
-using boost::redis::test::custom_error;
 using boost::redis::test::custom_value;
 using boost::redis::test::check_parse_error;
 using boost::redis::test::parse_and_check;
@@ -60,8 +59,8 @@ void test_success()
 // Errors reported by boost_redis_from_bulk are propagated
 void test_error()
 {
-   check_parse_error<custom_value>("+error\r\n"sv, custom_error);
-   check_parse_error<custom_value>("$5\r\nerror\r\n"sv, custom_error);
+   check_parse_error<custom_value>("+error\r\n"sv, custom_value::custom_error);
+   check_parse_error<custom_value>("$5\r\nerror\r\n"sv, custom_value::custom_error);
 }
 
 // Aggregate types are rejected before calling boost_redis_from_bulk

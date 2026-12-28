@@ -108,10 +108,9 @@ struct custom_value {
    {
       return os << "custom_value{" << v.data_type << ", " << v.value << "}";
    }
-};
 
-// The error code reported by boost_redis_from_bulk when the node's value is "error"
-inline const system::error_code custom_error = std::make_error_code(std::errc::invalid_argument);
+   static inline const auto custom_error = std::make_error_code(std::errc::invalid_argument);
+};
 
 inline void boost_redis_from_bulk(
    custom_value& to,
@@ -119,7 +118,7 @@ inline void boost_redis_from_bulk(
    system::error_code& ec)
 {
    if (node.value == "error") {
-      ec = custom_error;
+      ec = custom_value::custom_error;
       return;
    }
    to.data_type = node.data_type;
