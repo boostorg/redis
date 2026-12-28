@@ -77,7 +77,7 @@ void do_test_success(
 {
    response<node> resp;
    bool ok = BOOST_TEST_EQ(do_parse(input, resp), error_code());
-   ok = ok && check_value(std::get<0>(resp), expected);
+   ok &= check_value(std::get<0>(resp), expected);
    if (!ok)
       std::cerr << "  Called from " << loc << std::endl;
 }
@@ -89,7 +89,7 @@ void do_test_error(
 {
    response<node> resp;
    bool ok = BOOST_TEST_EQ(do_parse(input, resp), error_code());
-   ok = ok && check_error(std::get<0>(resp), expected);
+   ok &= check_error(std::get<0>(resp), expected);
    if (!ok)
       std::cerr << "  Called from " << loc << std::endl;
 }
