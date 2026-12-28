@@ -14,11 +14,13 @@
 #include <boost/redis/resp3/type.hpp>
 #include <boost/redis/response.hpp>
 
+#include <boost/assert/source_location.hpp>
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/error_code.hpp>
 
 #include "std_operators.hpp"
 
+#include <iostream>
 #include <map>
 #include <optional>
 #include <set>
@@ -164,6 +166,40 @@ void test_repeated_adapters_aggregates()
    BOOST_TEST_EQ(c2, result<std::vector<std::string>>({"b", "c"}));
 }
 
+// Any aggregate type is accepted, not only arrays.
+// Maps and attributes are flattened (key, value, key, value...).
+// TODO: it's unclear whether this should succeed, since EXEC always returns an array.
+void do_test_aggregate_type(
+   std::string_view input,
+   boost::source_location loc = BOOST_CURRENT_LOCATION)
+{
+   response<response<std::string, int, std::string, int>> resp;
+
+   bool ok = BOOST_TEST_EQ(do_parse(input, resp), error_code());
+   auto const& [exec] = resp;
+   if (ok && BOOST_TEST(exec.has_value())) {
+      auto const& [c0, c1, c2, c3] = *exec;
+      ok &= BOOST_TEST_EQ(c0, result<std::string>("k1"));
+      ok &= BOOST_TEST_EQ(c1, result<int>(1));
+      ok &= BOOST_TEST_EQ(c2, result<std::string>("k2"));
+      ok &= BOOST_TEST_EQ(c3, result<int>(2));
+   } else {
+      ok = false;
+   }
+
+   if (!ok)
+      std::cerr << "  Called from " << loc << std::endl;
+}
+
+void test_other_aggregate_types()
+{
+   do_test_aggregate_type("*4\r\n+k1\r\n:1\r\n+k2\r\n:2\r\n"sv);  // array
+   do_test_aggregate_type("%2\r\n+k1\r\n:1\r\n+k2\r\n:2\r\n"sv);  // map
+   do_test_aggregate_type("|2\r\n+k1\r\n:1\r\n+k2\r\n:2\r\n"sv);  // attribute
+   do_test_aggregate_type("~4\r\n+k1\r\n:1\r\n+k2\r\n:2\r\n"sv);  // set
+   do_test_aggregate_type(">4\r\n+k1\r\n:1\r\n+k2\r\n:2\r\n"sv);  // push
+}
+
 // A transaction where a command fails, but others succeed.
 // Errors are stored in the result for the individual command
 void test_error_one_command()
@@ -302,6 +338,21 @@ void test_size_mismatch_too_many()
       error_code(error::incompatible_size));
 }
 
+// For maps and attributes, each entry counts as two elements
+void test_size_mismatch_map()
+{
+   response<response<std::string, int>> resp;
+   BOOST_TEST_EQ(
+      do_parse("%2\r\n+k1\r\n:1\r\n+k2\r\n:2\r\n"sv, resp),
+      error_code(error::incompatible_size));
+}
+
+void test_size_mismatch_attribute()
+{
+   response<response<std::string, int, std::string>> resp;
+   BOOST_TEST_EQ(do_parse("|1\r\n+k1\r\n:1\r\n"sv, resp), error_code(error::incompatible_size));
+}
+
 void test_size_mismatch_empty()
 {
    response<response<int, int, int>> resp;
@@ -334,6 +385,8 @@ int main()
    test_repeated_adapters_scalars();
    test_repeated_adapters_aggregates();
 
+   test_other_aggregate_types();
+
    test_error_one_command();
    test_error_several_commands();
    test_command_null();
@@ -345,6 +398,8 @@ int main()
    test_size_mismatch_too_few();
    test_size_mismatch_too_many();
    test_size_mismatch_empty();
+   test_size_mismatch_map();
+   test_size_mismatch_attribute();
 
    test_values_error_scalar();
    test_values_error_aggregate();

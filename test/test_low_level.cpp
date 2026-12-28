@@ -16,7 +16,6 @@
 #include <map>
 #include <optional>
 #include <sstream>
-#include <regex>
 
 // TODO: Test with empty strings.
 
@@ -35,71 +34,6 @@ using boost::redis::consume_one;
 using boost::redis::error;
 
 using boost::redis::adapter::adapt2;
-using tuple8_type = result<response<
-   std::string,
-   std::string,
-   std::string,
-   std::string,
-   std::string,
-   std::string,
-   std::string,
-   std::string>>;
-
-//-------------------------------------------------------------------
-
-template <class Result>
-struct expect {
-   std::string in;
-   Result expected;
-   error_code ec{};
-   resp3::type error_type = resp3::type::invalid;
-};
-
-template <class Result>
-auto make_expected(
-   std::string in,
-   Result expected,
-   error_code ec = {},
-   resp3::type error_type = resp3::type::invalid)
-{
-   return expect<Result>{in, expected, ec, error_type};
-}
-
-template <class Result>
-void test_sync(expect<Result> e)
-{
-   std::string print_str = std::regex_replace(e.in,std::regex("(\r\n)"),"\\r\\n");
-   std::cout << "=========================\n" << print_str << std::endl;
-   parser p;
-   Result result;
-   auto adapter = adapt2(result);
-   error_code ec;
-   auto const res = parse(p, e.in, adapter, ec);
-
-   BOOST_TEST(res);  // None of these tests need more data.
-
-   if (ec) {
-      BOOST_TEST_EQ(ec, e.ec);
-      return;
-   }
-
-   if (result.has_value()) {
-      BOOST_TEST(bool(result == e.expected));
-      BOOST_TEST_EQ(e.in.size(), p.get_consumed());
-   } else {
-      BOOST_TEST_EQ(result.error().data_type, e.error_type);
-   }
-}
-
-auto make_blob()
-{
-   std::string str(100000, 'a');
-   str[1000] = '\r';
-   str[1001] = '\n';
-   return str;
-}
-
-auto const blob = make_blob();
 
 // clang-format off
 
@@ -130,20 +64,6 @@ generic_response const set_expected1a
    , {resp3::type::simple_string,  0UL, 1UL, {"three"}}
    , {resp3::type::simple_string,  0UL, 1UL, {"orange"}}
   }};
-
-tuple8_type const map_e1f
-{ std::string{"key1"}, std::string{"value1"}
-, std::string{"key2"}, std::string{"value2"}
-, std::string{"key3"}, std::string{"value3"}
-, std::string{"key3"}, std::string{"value3"}
-};
-
-#define S03b  "%4\r\n$4\r\nkey1\r\n$6\r\nvalue1\r\n$4\r\nkey2\r\n$6\r\nvalue2\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n$4\r\nkey3\r\n$6\r\nvalue3\r\n"
-
-#define NUMBER_TEST_CONDITIONS(test) \
-   test(make_expected(S03b, map_e1f));
-
-void test_sansio(){NUMBER_TEST_CONDITIONS(test_sync)}
 
 //-----------------------------------------------------------------------------------
 
@@ -274,7 +194,6 @@ void test_cancel_one_incompatible_depth()
 
 int main()
 {
-   test_sansio();
    test_type_string();
    test_type_convert();
    test_adapter_as();
