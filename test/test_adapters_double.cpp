@@ -15,6 +15,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/error_code.hpp>
 
+#include "adapter_utils.hpp"
 #include "std_operators.hpp"
 
 #include <cmath>
@@ -25,39 +26,12 @@
 
 using namespace boost::redis;
 using namespace std::literals;
-using boost::redis::resp3::parse;
-using boost::redis::resp3::parser;
 using boost::system::error_code;
+using boost::redis::test::do_parse;
+using boost::redis::test::do_test_error;
+using boost::redis::test::do_test_success;
 
 namespace {
-
-// TODO: duplicated
-template <class T>
-error_code do_parse(std::string_view from, T& into)
-{
-   parser p;
-   error_code ec;
-   auto adapter = boost_redis_adapt(into);
-   bool done = parse(p, from, adapter, ec);
-   if (!done)
-      return std::make_error_code(std::errc::bad_message);
-   if (ec)
-      return ec;
-   return {};
-}
-
-void do_test_success(
-   std::string_view input,
-   double expected,
-   boost::source_location loc = BOOST_CURRENT_LOCATION)
-{
-   response<double> value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= BOOST_TEST_EQ(value, response<double>{expected});
-   if (!ok)
-      std::cerr << "  Called from " << loc << std::endl;
-}
 
 void test_success()
 {
@@ -121,63 +95,53 @@ void test_other_resp3_types()
    // TODO: should streamed strings work?
 }
 
-void do_test_error(
-   std::string_view input,
-   error_code expected,
-   boost::source_location loc = BOOST_CURRENT_LOCATION)
-{
-   response<double> value;
-   if (!BOOST_TEST_EQ(do_parse(input, value), expected))
-      std::cerr << "  Called from " << loc << std::endl;
-}
-
 // Unrelated RESP3 types cause errors
 void test_unrelated_resp3_types()
 {
    // array
-   do_test_error("*1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<double>("*1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
 
    // push
-   do_test_error(">1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<double>(">1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
 
    // set
-   do_test_error("~1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<double>("~1\r\n,4.2\r\n"sv, error::expects_resp3_simple_type);
 
    // map
-   do_test_error("%1\r\n,4.2\r\n,4.3\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<double>("%1\r\n,4.2\r\n,4.3\r\n"sv, error::expects_resp3_simple_type);
 
    // attribute
-   do_test_error("|1\r\n,4.2\r\n,4.3\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<double>("|1\r\n,4.2\r\n,4.3\r\n"sv, error::expects_resp3_simple_type);
 
    // number
    // TODO: this should likely fail. We should look at the type in the node.
-   // do_test_error(":42\r\n"sv, error::not_a_double);
+   // do_test_error<double>(":42\r\n"sv, error::not_a_double);
 
    // big number
    // TODO: this should likely fail. We should look at the type in the node.
-   // do_test_error("(1234\r\n"sv, error::not_a_double);
+   // do_test_error<double>("(1234\r\n"sv, error::not_a_double);
 
    // boolean
-   do_test_error("#t\r\n"sv, error::not_a_double);
-   do_test_error("#f\r\n"sv, error::not_a_double);
+   do_test_error<double>("#t\r\n"sv, error::not_a_double);
+   do_test_error<double>("#f\r\n"sv, error::not_a_double);
 
    // verbatim string
-   do_test_error("=7\r\ntxt:4.2\r\n"sv, error::not_a_double);
+   do_test_error<double>("=7\r\ntxt:4.2\r\n"sv, error::not_a_double);
 }
 
 // A node with type number but containing rubbish yields an error.
 // The parser can't fully validate the number, so these tests add value.
 void test_bad_double()
 {
-   do_test_error(",1.2e999\r\n"sv, error::not_a_double);
-   do_test_error(",\r\n"sv, error::empty_field);
-   do_test_error(",0xabdc\r\n"sv, error::not_a_double);
-   do_test_error(",gibberish\r\n"sv, error::not_a_double);
-   do_test_error(",4.2trailing_chars\r\n"sv, error::not_a_double);
-   do_test_error(",\0\r\n"sv, error::not_a_double);
-   do_test_error(",++4.2\r\n"sv, error::not_a_double);
-   do_test_error(",+-4.2\r\n"sv, error::not_a_double);
-   do_test_error("$0\r\n\r\n"sv, error::not_a_double);
+   do_test_error<double>(",1.2e999\r\n"sv, error::not_a_double);
+   do_test_error<double>(",\r\n"sv, error::empty_field);
+   do_test_error<double>(",0xabdc\r\n"sv, error::not_a_double);
+   do_test_error<double>(",gibberish\r\n"sv, error::not_a_double);
+   do_test_error<double>(",4.2trailing_chars\r\n"sv, error::not_a_double);
+   do_test_error<double>(",\0\r\n"sv, error::not_a_double);
+   do_test_error<double>(",++4.2\r\n"sv, error::not_a_double);
+   do_test_error<double>(",+-4.2\r\n"sv, error::not_a_double);
+   do_test_error<double>("$0\r\n\r\n"sv, error::not_a_double);
 }
 
 }  // namespace

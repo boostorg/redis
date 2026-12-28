@@ -17,15 +17,16 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/error_code.hpp>
 
+#include "adapter_utils.hpp"
+
 #include <iostream>
 #include <string_view>
 #include <system_error>
 
 using namespace boost::redis;
 using namespace std::literals;
-using boost::redis::resp3::parse;
-using boost::redis::resp3::parser;
 using boost::system::error_code;
+using boost::redis::test::do_parse;
 using boost::redis::adapter::result;
 
 // ignore_t, result<ignore_t> and response<ignore_t> discard any response, but report
@@ -33,21 +34,6 @@ using boost::redis::adapter::result;
 // set the result on error (probably to make the interaction with response<X, ignore_t> easier).
 
 namespace {
-
-template <class T>
-error_code do_parse(std::string_view from, T& into)
-{
-   parser p;
-   error_code ec;
-   // ignore_t lives in namespace std, so ADL doesn't find boost_redis_adapt
-   auto adapter = adapter::boost_redis_adapt(into);
-   bool done = parse(p, from, adapter, ec);
-   if (!done)
-      return std::make_error_code(std::errc::bad_message);
-   if (ec)
-      return ec;
-   return {};
-}
 
 void do_test_success(std::string_view input, boost::source_location loc = BOOST_CURRENT_LOCATION)
 {

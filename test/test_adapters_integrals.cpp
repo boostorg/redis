@@ -15,6 +15,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/error_code.hpp>
 
+#include "adapter_utils.hpp"
 #include "std_operators.hpp"
 
 #include <cstdint>
@@ -25,39 +26,11 @@
 
 using namespace boost::redis;
 using namespace std::literals;
-using boost::redis::resp3::parse;
-using boost::redis::resp3::parser;
 using boost::system::error_code;
+using boost::redis::test::do_test_error;
+using boost::redis::test::do_test_success;
 
 namespace {
-
-template <class T>
-error_code do_parse(std::string_view from, T& into)
-{
-   parser p;
-   error_code ec;
-   auto adapter = boost_redis_adapt(into);
-   bool done = parse(p, from, adapter, ec);
-   if (!done)
-      return std::make_error_code(std::errc::bad_message);
-   if (ec)
-      return ec;
-   return {};
-}
-
-template <class T>
-void do_test_success(
-   std::string_view input,
-   T expected,
-   boost::source_location loc = BOOST_CURRENT_LOCATION)
-{
-   response<T> value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= BOOST_TEST_EQ(value, response<T>{expected});
-   if (!ok)
-      std::cerr << "  Called from " << loc << std::endl;
-}
 
 void test_success()
 {
@@ -170,17 +143,6 @@ void test_other_resp3_types()
    do_test_success("(1234\r\n"sv, 1234);       // big number
    do_test_success("+1234\r\n"sv, 1234);       // simple string
    // TODO: should streamed strings work?
-}
-
-template <class T>
-void do_test_error(
-   std::string_view input,
-   error_code expected,
-   boost::source_location loc = BOOST_CURRENT_LOCATION)
-{
-   response<T> value;
-   if (!BOOST_TEST_EQ(do_parse(input, value), expected))
-      std::cerr << "  Called from " << loc << std::endl;
 }
 
 // The original value is a number, but it's out of range

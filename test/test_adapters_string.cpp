@@ -15,6 +15,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/error_code.hpp>
 
+#include "adapter_utils.hpp"
 #include "std_operators.hpp"
 
 #include <iostream>
@@ -25,24 +26,14 @@
 
 using namespace boost::redis;
 using namespace std::literals;
-using boost::redis::resp3::parse;
-using boost::redis::resp3::parser;
 using boost::system::error_code;
+using boost::redis::test::custom_allocator;
+using boost::redis::test::do_test_error;
+using boost::redis::test::do_test_success;
 
 namespace {
 
 // Strings with custom allocators and char traits are supported
-template <class T>
-struct custom_allocator : std::allocator<T> {
-   custom_allocator() = default;
-   template <class U>
-   custom_allocator(custom_allocator<U> const&) noexcept
-   { }
-
-   friend bool operator==(custom_allocator, custom_allocator) noexcept { return true; }
-   friend bool operator!=(custom_allocator, custom_allocator) noexcept { return false; }
-};
-
 struct custom_traits : std::char_traits<char> { };
 
 using custom_alloc_string = std::basic_string<char, std::char_traits<char>, custom_allocator<char>>;
@@ -53,35 +44,6 @@ using custom_traits_string = std::basic_string<char, custom_traits>;
 std::ostream& operator<<(std::ostream& os, custom_traits_string const& s)
 {
    return os.write(s.data(), static_cast<std::streamsize>(s.size()));
-}
-
-// TODO: duplicated
-template <class T>
-error_code do_parse(std::string_view from, T& into)
-{
-   parser p;
-   error_code ec;
-   auto adapter = boost_redis_adapt(into);
-   bool done = parse(p, from, adapter, ec);
-   if (!done)
-      return std::make_error_code(std::errc::bad_message);
-   if (ec)
-      return ec;
-   return {};
-}
-
-template <class T = std::string>
-void do_test_success(
-   std::string_view input,
-   T expected,
-   boost::source_location loc = BOOST_CURRENT_LOCATION)
-{
-   response<T> value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= BOOST_TEST_EQ(value, response<T>{std::move(expected)});
-   if (!ok)
-      std::cerr << "  Called from " << loc << std::endl;
 }
 
 // All RESP3 string types can be parsed into strings
@@ -141,38 +103,28 @@ void test_empty()
    do_test_success("$?\r\n;0\r\n"sv, ""s);        // streamed string
 }
 
-void do_test_error(
-   std::string_view input,
-   error_code expected,
-   boost::source_location loc = BOOST_CURRENT_LOCATION)
-{
-   response<std::string> value;
-   if (!BOOST_TEST_EQ(do_parse(input, value), expected))
-      std::cerr << "  Called from " << loc << std::endl;
-}
-
 // Aggregate RESP3 types cause errors
 void test_aggregates()
 {
    // array
-   do_test_error("*1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error("*0\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>("*1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>("*0\r\n"sv, error::expects_resp3_simple_type);
 
    // push
-   do_test_error(">1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error(">0\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>(">1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>(">0\r\n"sv, error::expects_resp3_simple_type);
 
    // set
-   do_test_error("~1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error("~0\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>("~1\r\n+hello\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>("~0\r\n"sv, error::expects_resp3_simple_type);
 
    // map
-   do_test_error("%1\r\n+hello\r\n+world\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error("%0\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>("%1\r\n+hello\r\n+world\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>("%0\r\n"sv, error::expects_resp3_simple_type);
 
    // attribute
-   do_test_error("|1\r\n+hello\r\n+world\r\n"sv, error::expects_resp3_simple_type);
-   do_test_error("|0\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>("|1\r\n+hello\r\n+world\r\n"sv, error::expects_resp3_simple_type);
+   do_test_error<std::string>("|0\r\n"sv, error::expects_resp3_simple_type);
 }
 
 }  // namespace

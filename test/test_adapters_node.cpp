@@ -17,6 +17,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/error_code.hpp>
 
+#include "adapter_utils.hpp"
 #include "print_node.hpp"
 #include "sansio_utils.hpp"
 
@@ -33,10 +34,11 @@ using namespace std::literals;
 using boost::redis::adapter::result;
 using boost::redis::resp3::node;
 using boost::redis::resp3::node_view;
-using boost::redis::resp3::parse;
-using boost::redis::resp3::parser;
 using boost::redis::resp3::type;
 using boost::system::error_code;
+using boost::redis::test::check_error;
+using boost::redis::test::custom_allocator;
+using boost::redis::test::do_parse;
 
 // A single node can be received as response<basic_node<String>>.
 // Simple types are stored as the node. NULLs are stored as regular nodes.
@@ -45,29 +47,9 @@ using boost::system::error_code;
 namespace {
 
 template <class String>
-error_code do_parse(std::string_view from, response<resp3::basic_node<String>>& into)
-{
-   parser p;
-   error_code ec;
-   auto adapter = boost_redis_adapt(into);
-   bool done = parse(p, from, adapter, ec);
-   if (!done)
-      return std::make_error_code(std::errc::bad_message);
-   if (ec)
-      return ec;
-   return {};
-}
-
-template <class String>
 bool check_value(const result<resp3::basic_node<String>>& r, const node_view& expected)
 {
    return BOOST_TEST(r.has_value()) && BOOST_TEST_EQ(r.value(), expected);
-}
-
-template <class String>
-bool check_error(const result<resp3::basic_node<String>>& r, const adapter::error& expected)
-{
-   return BOOST_TEST(r.has_error()) && BOOST_TEST_EQ(r.error(), expected);
 }
 
 void do_test_success(
@@ -140,22 +122,6 @@ void test_overwrite()
 }
 
 // basic_node works with string types other than std::string
-template <class T>
-struct custom_allocator {
-   using value_type = T;
-
-   custom_allocator() = default;
-   template <class U>
-   custom_allocator(custom_allocator<U> const&) noexcept
-   { }
-
-   T* allocate(std::size_t n) { return std::allocator<T>{}.allocate(n); }
-   void deallocate(T* p, std::size_t n) noexcept { std::allocator<T>{}.deallocate(p, n); }
-
-   friend bool operator==(custom_allocator, custom_allocator) noexcept { return true; }
-   friend bool operator!=(custom_allocator, custom_allocator) noexcept { return false; }
-};
-
 using custom_string = std::basic_string<char, std::char_traits<char>, custom_allocator<char>>;
 using custom_node = resp3::basic_node<custom_string>;
 

@@ -17,6 +17,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/error_code.hpp>
 
+#include "adapter_utils.hpp"
 #include "std_operators.hpp"
 
 #include <array>
@@ -32,9 +33,11 @@
 
 using namespace boost::redis;
 using namespace std::literals;
-using boost::redis::resp3::parse;
-using boost::redis::resp3::parser;
 using boost::system::error_code;
+using boost::redis::test::custom_allocator;
+using boost::redis::test::custom_value;
+using boost::redis::test::do_test_error;
+using boost::redis::test::do_test_success;
 
 // Arrays (and other aggregates) can be received in the following data types:
 // (T is a scalar: ints, double, bool, string, optional<T>...)
@@ -44,66 +47,6 @@ using boost::system::error_code;
 //   - std::array<T, N>
 
 namespace {
-
-// A user-defined type, to check that adapters use the boost_redis_from_bulk customization point
-struct custom_value {
-   bool is_magic{false};
-
-   friend bool operator==(custom_value lhs, custom_value rhs) noexcept
-   {
-      return lhs.is_magic == rhs.is_magic;
-   }
-   friend std::ostream& operator<<(std::ostream& os, custom_value v)
-   {
-      return os << "custom_value{" << v.is_magic << "}";
-   }
-};
-
-void boost_redis_from_bulk(custom_value& to, resp3::node_view const& node, error_code&)
-{
-   to.is_magic = node.value == "magic";
-}
-
-// Containers with custom allocators are supported
-template <class T>
-struct custom_allocator : std::allocator<T> {
-   custom_allocator() = default;
-   template <class U>
-   custom_allocator(custom_allocator<U> const&) noexcept
-   { }
-
-   friend bool operator==(custom_allocator, custom_allocator) noexcept { return true; }
-   friend bool operator!=(custom_allocator, custom_allocator) noexcept { return false; }
-};
-
-// TODO: duplicated
-template <class T>
-error_code do_parse(std::string_view from, T& into)
-{
-   parser p;
-   error_code ec;
-   auto adapter = boost_redis_adapt(into);
-   bool done = parse(p, from, adapter, ec);
-   if (!done)
-      return std::make_error_code(std::errc::bad_message);
-   if (ec)
-      return ec;
-   return {};
-}
-
-template <class T>
-void do_test_success(
-   std::string_view input,
-   T expected,
-   boost::source_location loc = BOOST_CURRENT_LOCATION)
-{
-   response<T> value;
-   bool ok = true;
-   ok &= BOOST_TEST_EQ(do_parse(input, value), error_code());
-   ok &= BOOST_TEST_EQ(value, response<T>{std::move(expected)});
-   if (!ok)
-      std::cerr << "  Called from " << loc << std::endl;
-}
 
 // Behavior common to all dynamically-sized containers
 template <template <class...> class Container>
@@ -215,17 +158,6 @@ void test_array()
    do_test_success(
       "|2\r\n+ab\r\n+cd\r\n+ef\r\n+gh\r\n"sv,
       std::array<std::string, 4>{"ab", "cd", "ef", "gh"});  // attribute
-}
-
-template <class T>
-void do_test_error(
-   std::string_view input,
-   error_code expected,
-   boost::source_location loc = BOOST_CURRENT_LOCATION)
-{
-   response<T> value;
-   if (!BOOST_TEST_EQ(do_parse(input, value), expected))
-      std::cerr << "  Called from " << loc << std::endl;
 }
 
 // If the input is not an aggregate, an error is issued.

@@ -18,6 +18,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/error_code.hpp>
 
+#include "adapter_utils.hpp"
 #include "std_operators.hpp"
 
 #include <iostream>
@@ -32,9 +33,8 @@
 
 using namespace boost::redis;
 using namespace std::literals;
-using boost::redis::resp3::parse;
-using boost::redis::resp3::parser;
 using boost::system::error_code;
+using boost::redis::test::do_parse;
 using boost::redis::adapter::result;
 
 // Tuples (as in response<response<T1, T2...>>) are used to handle transactions
@@ -46,21 +46,6 @@ using boost::redis::adapter::result;
 //   - A NULL, if a WATCH'ed key was modified during the transaction.
 
 namespace {
-
-// TODO: duplicated
-template <class T>
-error_code do_parse(std::string_view from, T& into)
-{
-   parser p;
-   error_code ec;
-   auto adapter = boost_redis_adapt(into);
-   bool done = parse(p, from, adapter, ec);
-   if (!done)
-      return std::make_error_code(std::errc::bad_message);
-   if (ec)
-      return ec;
-   return {};
-}
 
 // A transaction with several commands, each one using a different adapter
 void test_different_adapters()

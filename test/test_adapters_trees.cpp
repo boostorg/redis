@@ -20,6 +20,7 @@
 #include <boost/core/span.hpp>
 #include <boost/system/error_code.hpp>
 
+#include "adapter_utils.hpp"
 #include "print_node.hpp"
 #include "sansio_utils.hpp"
 
@@ -37,32 +38,17 @@ using namespace std::literals;
 using boost::redis::adapter::result;
 using boost::redis::resp3::flat_tree;
 using boost::redis::resp3::node_view;
-using boost::redis::resp3::parse;
-using boost::redis::resp3::parser;
 using boost::redis::resp3::tree;
 using boost::redis::resp3::type;
 using boost::system::error_code;
+using boost::redis::test::check_error;
+using boost::redis::test::do_parse;
 
 // tree and flat_tree store all the nodes they receive, including RESP3 errors and NULLs.
 // result<tree>, result<flat_tree>, response<tree> and response<flat_tree>
 // store RESP3 errors (at any depth) as an error, but NULLs are stored as regular nodes.
 
 namespace {
-
-template <class T>
-error_code do_parse(std::string_view from, T& into)
-{
-   parser p;
-   error_code ec;
-   // ADL doesn't find boost_redis_adapt for trees
-   auto adapter = adapter::boost_redis_adapt(into);
-   bool done = parse(p, from, adapter, ec);
-   if (!done)
-      return std::make_error_code(std::errc::bad_message);
-   if (ec)
-      return ec;
-   return {};
-}
 
 // Utility functions to check trees on success cases
 bool check_value(const tree& t, boost::span<node_view const> expected)
@@ -81,12 +67,6 @@ template <class T>
 bool check_value(const result<T>& r, boost::span<node_view const> expected)
 {
    return BOOST_TEST(r.has_value()) && check_value(*r, expected);
-}
-
-template <class T>
-bool check_error(const result<T>& r, const adapter::error& expected)
-{
-   return BOOST_TEST(r.has_error()) && BOOST_TEST_EQ(r.error(), expected);
 }
 
 // All types store the nodes
@@ -521,21 +501,8 @@ void test_several_messages_errors()
 
 // --- basic_tree with custom String and Allocator parameters ---
 // TODO: this is supposed to work but it doesn't. Recover this when it does.
-// template <class T>
-// struct custom_allocator {
-//    using value_type = T;
-
-//    custom_allocator() = default;
-//    template <class U>
-//    custom_allocator(custom_allocator<U> const&) noexcept
-//    { }
-
-//    T* allocate(std::size_t n) { return std::allocator<T>{}.allocate(n); }
-//    void deallocate(T* p, std::size_t n) noexcept { std::allocator<T>{}.deallocate(p, n); }
-
-//    friend bool operator==(custom_allocator, custom_allocator) noexcept { return true; }
-//    friend bool operator!=(custom_allocator, custom_allocator) noexcept { return false; }
-// };
+// custom_allocator is defined in adapter_utils.hpp
+// using boost::redis::test::custom_allocator;
 
 // using custom_string = std::basic_string<char, std::char_traits<char>, custom_allocator<char>>;
 
