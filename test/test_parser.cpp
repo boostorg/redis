@@ -53,12 +53,16 @@ void print_resp3_str(std::ostream& os, std::string_view str)
 
 // Adapter that just stores the nodes it receives.
 struct node_receiver {
-   std::vector<node_view> nodes_;
+   std::vector<node> nodes_;
    void on_init() { }
    void on_done() { }
    void on_node(resp3::node_view const& nd, error_code&)
    {
-      nodes_.push_back(nd);
+      nodes_.push_back({});
+      nodes_.back().data_type = nd.data_type;
+      nodes_.back().aggregate_size = nd.aggregate_size;
+      nodes_.back().depth = nd.depth;
+      nodes_.back().value = nd.value;
    }
 };
 
@@ -69,7 +73,7 @@ struct test_data_elem {
    std::vector<std::string_view> parts;
 
    // The sequence of nodes that parse() is expected to push into the adapter.
-   std::vector<node_view> expected;
+   std::vector<node> expected;
 
    // Expected error if any.
    error_code ec;
