@@ -24,6 +24,9 @@
 #include "print_node.hpp"
 #include "std_operators.hpp"
 
+// Exhaustively checks that adapters work with incremental parsing.
+// This is in a separate file because its runtime is high.
+
 namespace resp3 = boost::redis::resp3;
 using namespace boost::redis;
 using namespace std::literals;
