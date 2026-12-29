@@ -27,6 +27,7 @@ target_link_libraries(boost_redis
   INTERFACE
     Boost::asio
     Boost::assert
+    Boost::charconv
     Boost::core
     Boost::mp11
     Boost::system
