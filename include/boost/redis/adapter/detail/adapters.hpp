@@ -395,14 +395,14 @@ public:
    }
 };
 
-template <class Key, class Value>
+template <class Key, class Value, class Compare, class Allocator>
 void
 insert_map_key(
-   std::map<Key, Value>& map,
-   typename std::map<Key, Value>::key_type key,
-   typename std::map<Key, Value>::iterator& iter)
+   std::map<Key, Value, Compare, Allocator>& map,
+   typename std::map<Key, Value, Compare, Allocator>::key_type key,
+   typename std::map<Key, Value, Compare, Allocator>::iterator& iter)
 {
-   using mapped_type = typename std::map<Key, Value>::mapped_type;
+   using mapped_type = typename std::map<Key, Value, Compare, Allocator>::mapped_type;
 
    // Note: This is an opinionated decision. If the element already exists in
    // the map we accept the last one.
@@ -410,14 +410,14 @@ insert_map_key(
    iter = tmp.first;
 }
 
-template <class Key, class Value>
+template <class Key, class Hash, class KeyEqual, class Allocator>
 void
 insert_map_key(
-   std::unordered_map<Key, Value>& map,
-   typename std::unordered_map<Key, Value>::key_type key,
-   typename std::unordered_map<Key, Value>::iterator& iter)
+   std::unordered_map<Key, Hash, KeyEqual, Allocator>& map,
+   typename std::unordered_map<Key, Hash, KeyEqual, Allocator>::key_type key,
+   typename std::unordered_map<Key, Hash, KeyEqual, Allocator>::iterator& iter)
 {
-   using mapped_type = typename std::unordered_map<Key, Value>::mapped_type;
+   using mapped_type = typename std::unordered_map<Key, Hash, KeyEqual, Allocator>::mapped_type;
 
    // Note: This is an opinionated decision. If the element already exists in
    // the map we accept the last one.
@@ -425,28 +425,28 @@ insert_map_key(
    iter = tmp.first;
 }
 
-template <class Key, class Value>
+template <class Key, class Value, class Compare, class Allocator>
 void
 insert_map_key(
-   std::multimap<Key, Value>& map,
-   typename std::multimap<Key, Value>::key_type key,
-   typename std::multimap<Key, Value>::iterator& iter)
+   std::multimap<Key, Value, Compare, Allocator>& map,
+   typename std::multimap<Key, Value, Compare, Allocator>::key_type key,
+   typename std::multimap<Key, Value, Compare, Allocator>::iterator& iter)
 {
-   using mapped_type = typename std::multimap<Key, Value>::mapped_type;
+   using mapped_type = typename std::multimap<Key, Value, Compare, Allocator>::mapped_type;
 
    // Note: This is an opinionated decision. If the element already exists in
    // the map we accept the last one.
    iter = map.insert({std::move(key), mapped_type{}});
 }
 
-template <class Key, class Value>
+template <class Key, class Value, class KeyEqual, class Allocator>
 void
 insert_map_key(
-   std::unordered_multimap<Key, Value>& map,
-   typename std::unordered_multimap<Key, Value>::key_type key,
-   typename std::unordered_multimap<Key, Value>::iterator& iter)
+   std::unordered_multimap<Key, Value, KeyEqual, Allocator>& map,
+   typename std::unordered_multimap<Key, Value, KeyEqual, Allocator>::key_type key,
+   typename std::unordered_multimap<Key, Value, KeyEqual, Allocator>::iterator& iter)
 {
-   using mapped_type = typename std::unordered_multimap<Key, Value>::mapped_type;
+   using mapped_type = typename std::unordered_multimap<Key, Value, KeyEqual, Allocator>::mapped_type;
 
    // Note: This is an opinionated decision. If the element already exists in
    // the map we accept the last one.
