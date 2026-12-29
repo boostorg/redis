@@ -508,7 +508,10 @@ public:
             return;
          }
 
-         boost_redis_from_bulk(result.at(i_), nd, ec);
+         // MSVC complains about unreachable code for empty arrays without this
+         if constexpr (std::tuple_size_v<Result> != 0u) {
+            boost_redis_from_bulk(result.at(i_), nd, ec);
+         }
       }
 
       ++i_;
