@@ -32,10 +32,12 @@
 #include <unordered_set>
 #include <vector>
 
-// See https://stackoverflow.com/a/31658120/1077832
-#ifdef _LIBCPP_VERSION
-#else
-#include <cstdlib>
+// libc++ < 20 doesn't implement std::from_chars for floating point types.
+// Use Boost.Charconv's implementation there. This is a compiled library, but
+// it's only required if the double converter is actually instantiated.
+#if defined(_LIBCPP_VERSION) && _LIBCPP_VERSION < 200000
+#define BOOST_REDIS_USE_BOOST_CHARCONV
+#include <boost/charconv/from_chars.hpp>
 #endif
 
 namespace boost::redis::adapter::detail {
@@ -87,19 +89,16 @@ struct converter<double, false> {
    template <class String>
    static void apply(double& d, resp3::basic_node<String> const& node, system::error_code& ec)
    {
-#ifdef _LIBCPP_VERSION
-      // The string in node.value is not null terminated and we also
-      // don't know if there is enough space at the end for a null
-      // char. The easiest thing to do is to create a temporary.
-      std::string const tmp{node.value.data(), node.value.data() + node.value.size()};
-      char* end{};
-      d = std::strtod(tmp.data(), &end);
-      if (d == HUGE_VAL || d == 0)
+#ifdef BOOST_REDIS_USE_BOOST_CHARCONV
+      auto const first = node.value.data();
+      auto const last = first + node.value.size();
+      auto const res = boost::charconv::from_chars(first, last, d);
+      if (res.ec != std::errc() || res.ptr != last)
          ec = redis::error::not_a_double;
 #else
       if (!call_from_chars(node.value, d))
          ec = redis::error::not_a_double;
-#endif  // _LIBCPP_VERSION
+#endif
    }
 };
 
@@ -758,8 +757,11 @@ public:
             return;
          }
 
-         auto const i_tmp = static_cast<std::size_t>(i_);
-         boost_redis_from_bulk(result.at(i_tmp), nd, ec);
+         // MSVC complains about unreachable code for empty arrays without this
+         if constexpr (std::tuple_size_v<Result> != 0u) {
+            auto const i_tmp = static_cast<std::size_t>(i_);
+            boost_redis_from_bulk(result.at(i_tmp), nd, ec);
+         }
       }
 
       ++i_;

@@ -47,13 +47,10 @@ void test_success()
    // parse_and_check(",+1.5e10\r\n"sv, 1.5e10);
 
    // Zero
-   // TODO: the strtod-based implementation used with libc++ rejects zeros
-#ifndef _LIBCPP_VERSION
    parse_and_check(",0\r\n"sv, 0.0);
    parse_and_check(",0.0\r\n"sv, 0.0);
    parse_and_check(",-0\r\n"sv, 0.0);
    parse_and_check(",-0.0\r\n"sv, 0.0);
-#endif
 
    // Exponential
    parse_and_check(",1.5e10\r\n"sv, 1.5e10);
@@ -77,10 +74,7 @@ void test_success()
    parse_and_check(",1e-310\r\n"sv, 1e-310);
 
    // Infinity. This is how Redis serializes infinities
-   // TODO: the strtod-based implementation used with libc++ rejects positive infinity
-#ifndef _LIBCPP_VERSION
    parse_and_check(",inf\r\n"sv, std::numeric_limits<double>::infinity());
-#endif
    parse_and_check(",-inf\r\n"sv, -std::numeric_limits<double>::infinity());
 }
 
@@ -142,11 +136,8 @@ void test_bad_double()
    check_parse_error<double>(",1.2e999\r\n"sv, error::not_a_double);
    check_parse_error<double>(",\r\n"sv, error::empty_field);
    check_parse_error<double>(",gibberish\r\n"sv, error::not_a_double);
-   // TODO: the strtod-based implementation used with libc++ accepts these
-#ifndef _LIBCPP_VERSION
    check_parse_error<double>(",0xabdc\r\n"sv, error::not_a_double);
    check_parse_error<double>(",4.2trailing_chars\r\n"sv, error::not_a_double);
-#endif
    check_parse_error<double>(",\0\r\n"sv, error::not_a_double);
    check_parse_error<double>(",++4.2\r\n"sv, error::not_a_double);
    check_parse_error<double>(",+-4.2\r\n"sv, error::not_a_double);
