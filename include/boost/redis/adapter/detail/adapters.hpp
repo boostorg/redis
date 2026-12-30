@@ -403,11 +403,7 @@ insert_map_key(
    typename std::map<Key, Value, Compare, Allocator>::iterator& iter)
 {
    using mapped_type = typename std::map<Key, Value, Compare, Allocator>::mapped_type;
-
-   // Note: This is an opinionated decision. If the element already exists in
-   // the map we accept the last one.
-   auto const tmp = map.insert_or_assign(std::move(key), mapped_type{});
-   iter = tmp.first;
+   iter = map.insert_or_assign(iter, std::move(key), mapped_type{});
 }
 
 template <class Key, class Hash, class KeyEqual, class Allocator>
@@ -418,11 +414,7 @@ insert_map_key(
    typename std::unordered_map<Key, Hash, KeyEqual, Allocator>::iterator& iter)
 {
    using mapped_type = typename std::unordered_map<Key, Hash, KeyEqual, Allocator>::mapped_type;
-
-   // Note: This is an opinionated decision. If the element already exists in
-   // the map we accept the last one.
-   auto const tmp = map.insert_or_assign(std::move(key), mapped_type{});
-   iter = tmp.first;
+   iter = map.insert_or_assign(iter, std::move(key), mapped_type{});
 }
 
 template <class Key, class Value, class Compare, class Allocator>
@@ -433,10 +425,7 @@ insert_map_key(
    typename std::multimap<Key, Value, Compare, Allocator>::iterator& iter)
 {
    using mapped_type = typename std::multimap<Key, Value, Compare, Allocator>::mapped_type;
-
-   // Note: This is an opinionated decision. If the element already exists in
-   // the map we accept the last one.
-   iter = map.insert({std::move(key), mapped_type{}});
+   iter = map.insert(iter, {std::move(key), mapped_type{}});
 }
 
 template <class Key, class Value, class KeyEqual, class Allocator>
@@ -447,10 +436,7 @@ insert_map_key(
    typename std::unordered_multimap<Key, Value, KeyEqual, Allocator>::iterator& iter)
 {
    using mapped_type = typename std::unordered_multimap<Key, Value, KeyEqual, Allocator>::mapped_type;
-
-   // Note: This is an opinionated decision. If the element already exists in
-   // the map we accept the last one.
-   iter = map.insert({std::move(key), mapped_type{}});
+   iter = map.insert(iter, {std::move(key), mapped_type{}});
 }
 
 template <class Result>
@@ -461,7 +447,7 @@ private:
    typename Result::iterator current_;
    bool on_key_ = true;
 
-   // Accumulates the key before inserting.
+   // When necessary accumulates the key before inserting.
    std::string key_str_;
 
    template <class String>
@@ -483,42 +469,13 @@ public:
    void on_node(Result& res, resp3::basic_node<String> const& nd, system::error_code& ec)
    {
       switch (nd.data_type) {
+         case resp3::type::attribute:
          case resp3::type::map:
          {
             current_ = std::end(res);
          } break;
          case resp3::type::null:
-         {
-            if (nd.depth < 1u) {
-               ec = redis::error::expects_resp3_map;
-               return;
-            }
-
-            if (on_key_) {
-               // TODO: Add new error: map_key_not_optional.
-               ec = redis::error::expects_resp3_map;
-               return;
-            }
-
-            boost_redis_from_bulk(current_->second, nd, ec);
-            on_key_ = true;
-         } break;
          case resp3::type::boolean:
-         {
-            if (nd.depth < 1u) {
-               ec = redis::error::expects_resp3_map;
-               return;
-            }
-
-            if (on_key_) {
-               // TODO: Add new error: map_key_cannot_be_boolean.
-               ec = redis::error::expects_resp3_map;
-               return;
-            }
-
-            boost_redis_from_bulk(current_->second, nd, ec);
-            on_key_ = true;
-         } break;
          case resp3::type::number:
          case resp3::type::simple_string:
          case resp3::type::simple_error:
@@ -662,20 +619,14 @@ public:
          case resp3::type::array:
          case resp3::type::push:
          case resp3::type::set:
+         case resp3::type::streamed_string:
          {
-            if (nd.depth == 0u) {
-               ec = redis::error::expects_resp3_map;
-            } else {
-               // TODO: New error code: embedded_aggragate_not_supported.
-               ec = redis::error::expects_resp3_map;
-            }
-            return;
+            ec = redis::error::expects_resp3_map;
          } break;
          case resp3::type::attribute:
          case resp3::type::map:
          {
             if (nd.depth != 0u) {
-               // TODO: New error code: embedded_aggragate_not_supported.
                ec = redis::error::expects_resp3_map;
                return;
             }
