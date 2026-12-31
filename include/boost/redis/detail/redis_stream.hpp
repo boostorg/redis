@@ -111,6 +111,9 @@ class redis_stream {
          system::error_code ec,
          const asio::ip::tcp::endpoint& selected_endpoint)
       {
+         if (!ec && params_.tcp_no_delay)
+            obj_.stream_.next_layer().set_option(asio::ip::tcp::no_delay(true), ec);
+
          auto act = fsm_.resume(
             ec,
             selected_endpoint,

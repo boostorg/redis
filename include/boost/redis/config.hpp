@@ -384,6 +384,21 @@ struct config {
     *        @ref sentinel_config::addresses is not empty.
     */
    sentinel_config sentinel{};
+
+   /**
+    * @brief Whether to set the `TCP_NODELAY` option, which disables Nagle's algorithm.
+    *
+    * By default, the operating system might hold back a request that is sent while
+    * the responses to previous ones are pending. This can delay it by up to one round trip.
+    * Setting this value to `true` sends requests immediately, at the cost of
+    * more and smaller packets. It is useful when the server is far away and
+    * several tasks share the connection.
+    *
+    * Ignored when using UNIX domain sockets.
+    *
+    * When using Sentinel, this setting applies to masters and replicas.
+    */
+   bool tcp_no_delay = false;
 };
 
 }  // namespace boost::redis

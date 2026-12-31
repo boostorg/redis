@@ -9,6 +9,7 @@
 #include <boost/redis/response.hpp>
 
 #include <boost/asio/detached.hpp>
+#include <boost/asio/ip/tcp.hpp>
 #include <boost/core/lightweight_test.hpp>
 
 #include "common.hpp"
@@ -16,6 +17,7 @@
 #include <cstddef>
 #include <iostream>
 #include <string>
+#include <utility>
 
 // TODO: Test whether HELLO won't be inserted past commands that have
 // been already written.
@@ -178,6 +180,45 @@ void test_exec_any_adapter()
    BOOST_TEST_EQ(std::get<0>(res).value(), "PONG");
 }
 
+// Connects using the given config and returns the value of TCP_NODELAY in the socket
+bool get_tcp_no_delay(config cfg)
+{
+   request req;
+   req.push("PING");
+
+   net::io_context ioc;
+
+   auto conn = std::make_shared<connection>(ioc);
+
+   bool finished = false;
+   net::ip::tcp::no_delay opt;
+
+   conn->async_exec(req, ignore, [&](error_code ec, std::size_t) {
+      BOOST_TEST_EQ(ec, error_code());
+
+      conn->next_layer().next_layer().get_option(opt, ec);
+      BOOST_TEST_EQ(ec, error_code());
+
+      conn->cancel();
+      finished = true;
+   });
+
+   run(conn, std::move(cfg));
+   ioc.run_for(test_timeout);
+   BOOST_TEST(finished);
+
+   return opt.value();
+}
+
+void test_tcp_no_delay()
+{
+   auto cfg = make_test_config();
+   cfg.tcp_no_delay = true;
+   BOOST_TEST(get_tcp_no_delay(std::move(cfg)));
+}
+
+void test_tcp_no_delay_default() { BOOST_TEST_NOT(get_tcp_no_delay(make_test_config())); }
+
 }  // namespace
 
 int main()
@@ -186,6 +227,8 @@ int main()
    test_wrong_response_data_type();
    test_large_number_of_concurrent_requests_issue_170();
    test_exec_any_adapter();
+   test_tcp_no_delay();
+   test_tcp_no_delay_default();
 
    return boost::report_errors();
 }
