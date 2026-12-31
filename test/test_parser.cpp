@@ -492,6 +492,33 @@ std::vector<test_data_elem> const test_data
   , {error::invalid_data_type}
   }
 
+// Sizes that overflow
+
+, { {{"$18446744073709551615\r\n"}}
+  , {}
+  , {error::incompatible_size}
+  }
+
+, { {{"$18446744073709551616\r\n"}}
+  , {}
+  , {error::not_a_number}
+  }
+
+, { {{"*99999999999999999999\r\n"}}
+  , {}
+  , {error::not_a_number}
+  }
+
+, { {{"%9223372036854775808\r\n"}}
+  , {}
+  , {error::incompatible_size}
+  }
+
+, { {{"|9223372036854775809\r\n"}}
+  , {}
+  , {error::incompatible_size}
+  }
+
 // Miscelaneous
 
 , { { {"*2\r\n%1\r\n$4\r\nname\r\n$4\r\nabcd\r\n%1\r\n$4\r\nname\r\n$4\r\nefgh\r\n"}}
@@ -514,11 +541,36 @@ void test_wire_to_nodes()
    }
 }
 
+// The end of a blob used to be computed as header + size + separator. When that
+// overflows to zero the parser consumed nothing, so it parsed the same header
+// again and again, and walked below the start of its sizes array.
+void test_blob_size_overflow()
+{
+   std::string_view const msgs[] = {
+      "$18446744073709551591\r\n",  // 23 + size + 2 is zero
+      "!18446744073709551591\r\n",
+      "=18446744073709551591\r\n",
+      ";18446744073709551591\r\n",
+      "$18446744073709551613\r\n",  // The biggest size that is accepted
+   };
+
+   for (auto const msg : msgs) {
+      error_code ec;
+      node_receiver recv;
+      parser p;
+
+      BOOST_TEST_NOT(parse(p, msg, recv, ec));  // Needs more data.
+      BOOST_TEST_EQ(ec, error_code{});
+      BOOST_TEST_EQ(p.get_consumed(), msg.size());
+   }
+}
+
 }  // namespace
 
 int main()
 {
    test_wire_to_nodes();
+   test_blob_size_overflow();
    return boost::report_errors();
 }
 
