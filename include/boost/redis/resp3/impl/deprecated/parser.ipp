@@ -43,8 +43,10 @@ bool parser::done() const noexcept
 
 void parser::commit_elem() noexcept
 {
+   BOOST_ASSERT(depth_ <= max_embedded_depth);
    --sizes_[depth_];
-   while (sizes_[depth_] == 0) {
+   // sizes_[0] is a sentinel: never walk below it, even if it reaches zero.
+   while (depth_ != 0 && sizes_[depth_] == 0) {
       --depth_;
       --sizes_[depth_];
    }
@@ -73,9 +75,12 @@ auto parser::consume(std::string_view view, system::error_code& ec) noexcept -> 
 
       default:  // Handles bulk.
       {
-         auto const span = bulk_length_ + 2;
-         if ((std::size(view) - consumed_) < span)
+         // Written so that a huge bulk_length_ can't overflow span.
+         auto const available = std::size(view) - consumed_;
+         if (available < 2 || (available - 2) < bulk_length_)
             return {};  // Needs more data to proceeed.
+
+         auto const span = bulk_length_ + 2;
 
          auto const bulk_view = view.substr(consumed_, bulk_length_);
          node_type const ret = {bulk_, 0, depth_, bulk_view};
@@ -102,6 +107,13 @@ auto parser::consume_impl(type t, std::string_view elem, system::error_code& ec)
             return {};
 
          if (bulk_length_ == 0) {
+            // A zero-length part terminates a streamed string, so it can't
+            // appear at depth 0: it would overwrite the sentinel in sizes_[0].
+            if (depth_ == 0) {
+               ec = error::invalid_data_type;
+               return {};
+            }
+
             ret = {type::streamed_string_part, 0, depth_, {}};
             sizes_[depth_] = 1;  // We are done.
             bulk_ = type::invalid;
@@ -114,11 +126,21 @@ auto parser::consume_impl(type t, std::string_view elem, system::error_code& ec)
       case type::verbatim_string:
       case type::blob_string:
       {
-         if (elem.at(0) == '?') {
+         if (std::empty(elem)) {
+            ec = error::empty_field;
+            return {};
+         }
+
+         if (elem.front() == '?') {
             // NOTE: This can only be triggered with blob_string.
             // Trick: A streamed string is read as an aggregate of
             // infinite length. When the streaming is done the server
             // is supposed to send a part with length 0.
+            if (depth_ >= max_embedded_depth) {
+               ec = error::exceeeds_max_nested_depth;
+               return {};
+            }
+
             sizes_[++depth_] = (std::numeric_limits<std::size_t>::max)();
             ret = {type::streamed_string, 0, depth_, {}};
          } else {
@@ -176,14 +198,20 @@ auto parser::consume_impl(type t, std::string_view elem, system::error_code& ec)
          if (l == 0) {
             commit_elem();
          } else {
-            if (depth_ == max_embedded_depth) {
+            if (depth_ >= max_embedded_depth) {
                ec = error::exceeeds_max_nested_depth;
+               return {};
+            }
+
+            auto const m = element_multiplicity(t);
+            if (l > (std::numeric_limits<std::size_t>::max)() / m) {
+               ec = error::incompatible_size;
                return {};
             }
 
             ++depth_;
 
-            sizes_[depth_] = l * element_multiplicity(t);
+            sizes_[depth_] = l * m;
          }
       } break;
       default:

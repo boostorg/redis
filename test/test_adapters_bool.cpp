@@ -19,6 +19,7 @@
 #include "std_operators.hpp"
 
 #include <iostream>
+#include <optional>
 #include <string_view>
 #include <system_error>
 
@@ -99,11 +100,11 @@ void test_bad_bool()
    // check_parse_error<bool>("#ff\r\n"sv, error::unexpected_bool_value);
    // check_parse_error<bool>("#t\0\r\n"sv, error::unexpected_bool_value);
 
-   // TODO: regression test for a bug. Strings are accepted for compatibility (see above),
-   // but the parser doesn't validate their contents, so an empty bulk string
-   // reaches the bool converter, which dereferences node.value.data() without
-   // checking its size (out-of-bounds read). This should fail with empty_field.
-   // check_parse_error<bool>("$0\r\n\r\n"sv, error::empty_field);
+   // Strings are accepted for compatibility (see above), but the parser doesn't
+   // validate their contents, so an empty string reaches the bool converter
+   check_parse_error<bool>("$0\r\n\r\n"sv, error::empty_field);
+   check_parse_error<bool>("$?\r\n;0\r\n"sv, error::empty_field);
+   check_parse_error<std::optional<bool>>("$?\r\n;0\r\n"sv, error::empty_field);
 }
 
 }  // namespace

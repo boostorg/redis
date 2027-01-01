@@ -356,6 +356,40 @@ void test_push_needs_more()
    check_response(resp, expected);
 }
 
+// A zero-length streamed string part at depth 0 is invalid. It used to
+// underflow the parser depth, letting the server write any value at any
+// offset from the parser (here, past the end of the multiplexer).
+void test_push_streamed_string_part_at_depth_zero()
+{
+   multiplexer mpx;
+   generic_response resp;
+   mpx.set_receive_adapter(any_adapter{resp});
+
+   error_code ec;
+   read(mpx, ";0\r\n*21\r\n*4702111234474983745\r\n");
+   auto const ret = mpx.consume(ec);
+
+   BOOST_TEST_EQ(ret.first, consume_result::got_push);
+   BOOST_TEST_EQ(ec, error_code{boost::redis::error::invalid_data_type});
+}
+
+// Streamed strings count towards the maximum nesting depth. Nested streamed
+// strings used to write past the parser's sizes array, into the members of
+// the multiplexer that follow it (including the receive adapter).
+void test_push_nested_streamed_strings()
+{
+   multiplexer mpx;
+   generic_response resp;
+   mpx.set_receive_adapter(any_adapter{resp});
+
+   error_code ec;
+   read(mpx, "$?\r\n$?\r\n$?\r\n$?\r\n$?\r\n$?\r\n*17\r\n*1\r\n*71748523475265\r\n");
+   auto const ret = mpx.consume(ec);
+
+   BOOST_TEST_EQ(ret.first, consume_result::got_push);
+   BOOST_TEST_EQ(ec, error_code{boost::redis::error::exceeeds_max_nested_depth});
+}
+
 // If a response is received and no request is waiting, it is interpreted
 // as a push (e.g. MONITOR)
 void test_push_heuristics_no_request()
@@ -983,6 +1017,8 @@ int main()
    test_short_writes();
    test_push();
    test_push_needs_more();
+   test_push_streamed_string_part_at_depth_zero();
+   test_push_nested_streamed_strings();
    test_push_heuristics_no_request();
    test_push_heuristics_request_without_response();
    test_push_heuristics_request_waiting();

@@ -264,6 +264,64 @@ std::vector<test_data_elem> const test_data
   , {}
   }
 
+// A zero-length part terminates a streamed string, so it is invalid at
+// depth 0, where it used to underflow the parser depth.
+, { { {";0\r\n"}}
+  , { }
+  , {error::invalid_data_type}
+  }
+
+, { { {";0\r\n*3\r\n*4702111234474983745\r\n"}}
+  , { }
+  , {error::invalid_data_type}
+  }
+
+// Streamed strings count towards the maximum nesting depth.
+, { { {"$?\r\n$?\r\n$?\r\n$?\r\n$?\r\n$?\r\n*17\r\n*1\r\n*7\r\n"}}
+  , { {type::streamed_string, 0, 1, ""}
+    , {type::streamed_string, 0, 2, ""}
+    , {type::streamed_string, 0, 3, ""}
+    , {type::streamed_string, 0, 4, ""}
+    , {type::streamed_string, 0, 5, ""} }
+  , {error::exceeeds_max_nested_depth}
+  }
+
+, { { {"*1\r\n*1\r\n*1\r\n*1\r\n*1\r\n$?\r\n"}}
+  , { {type::array, 1, 0, ""}
+    , {type::array, 1, 1, ""}
+    , {type::array, 1, 2, ""}
+    , {type::array, 1, 3, ""}
+    , {type::array, 1, 4, ""} }
+  , {error::exceeeds_max_nested_depth}
+  }
+
+// Bulk headers without a length.
+, { { {"$\r\n"}}
+  , { }
+  , {error::empty_field}
+  }
+
+, { { {"!\r\n"}}
+  , { }
+  , {error::empty_field}
+  }
+
+, { { {"=\r\n"}}
+  , { }
+  , {error::empty_field}
+  }
+
+// Aggregate sizes whose element count overflows std::size_t.
+, { { {"%9223372036854775808\r\n"}}
+  , { }
+  , {error::incompatible_size}
+  }
+
+, { { {"|9223372036854775809\r\n"}}
+  , { }
+  , {error::incompatible_size}
+  }
+
 // type::blob_string
 
 , { {{"$0\r\n\r\n"}}
@@ -511,11 +569,32 @@ void test_wire_to_nodes()
    }
 }
 
+// bulk_length_ + 2 used to overflow for huge lengths, so the parser accepted
+// a bulk that was not in the buffer and desynchronized from the stream.
+void test_bulk_length_overflow()
+{
+   std::string_view const msgs[] = {
+      "$18446744073709551615\r\nab\r\n",
+      "$18446744073709551614\r\n",
+   };
+
+   for (auto const msg : msgs) {
+      error_code ec;
+      node_receiver recv;
+      parser p;
+
+      BOOST_TEST_NOT(parse(p, msg, recv, ec));  // Needs more data.
+      BOOST_TEST_EQ(ec, error_code{});
+      BOOST_TEST(recv.nodes_.empty());
+   }
+}
+
 }  // namespace
 
 int main()
 {
    test_wire_to_nodes();
+   test_bulk_length_overflow();
    return boost::report_errors();
 }
 

@@ -78,8 +78,14 @@ struct converter<T, true> {
 template <>
 struct converter<bool, false> {
    template <class String>
-   static void apply(bool& t, resp3::basic_node<String> const& node, system::error_code&)
+   static void apply(bool& t, resp3::basic_node<String> const& node, system::error_code& ec)
    {
+      // Streamed strings and empty bulks have an empty (possibly null) value.
+      if (std::empty(node.value)) {
+         ec = redis::error::empty_field;
+         return;
+      }
+
       t = *node.value.data() == 't';
    }
 };
