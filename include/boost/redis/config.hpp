@@ -392,7 +392,7 @@ struct config {
     * acknowledges the data sent before it. This can delay requests by up to one round trip,
     * or more if the server delays its acknowledgements. It mostly affects requests sent
     * while the responses to previous ones are pending and, when using TLS,
-    * requests of more than 16 KB, on their own or sent together.
+    * writes of more than 16 KB: a big request, or several small ones sent together.
     * Setting this value to `true` sends data immediately, at the cost of
     * more and smaller packets.
     *

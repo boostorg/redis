@@ -58,7 +58,7 @@ struct connect_params {
    std::chrono::steady_clock::duration resolve_timeout;
    std::chrono::steady_clock::duration connect_timeout;
    std::chrono::steady_clock::duration ssl_handshake_timeout;
-   bool tcp_no_delay;
+   bool tcp_no_delay{false};
 };
 
 }  // namespace boost::redis::detail
