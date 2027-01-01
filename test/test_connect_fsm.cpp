@@ -44,6 +44,7 @@ static const char* to_string(connect_action_type type)
          return "connect_action_type::unix_socket_connect";
       case connect_action_type::tcp_resolve:      return "connect_action_type::tcp_resolve";
       case connect_action_type::tcp_connect:      return "connect_action_type::tcp_connect";
+      case connect_action_type::tcp_set_no_delay: return "connect_action_type::tcp_set_no_delay";
       case connect_action_type::ssl_stream_reset: return "connect_action_type::ssl_stream_reset";
       case connect_action_type::ssl_handshake:    return "connect_action_type::ssl_handshake";
       case connect_action_type::done:             return "connect_action_type::done";
@@ -153,6 +154,35 @@ void test_tcp_tls_success()
 
    // The transport type was appropriately set
    BOOST_TEST(fix.st.ssl_stream_used);
+
+   // Check logging
+   fix.check_log({
+      // clang-format off
+      {logger::level::debug, "Connect: hostname resolution results: 192.168.10.1:1234, 192.168.10.2:1235"},
+      {logger::level::debug, "Connect: TCP connect succeeded. Selected endpoint: 192.168.10.1:1234"      },
+      {logger::level::debug, "Connect: SSL handshake succeeded"                                          },
+      // clang-format on
+   });
+}
+
+// The option is set before the TLS handshake
+void test_tcp_tls_no_delay_success()
+{
+   // Setup
+   fixture fix{transport_type::tcp_tls};
+   fix.st.tcp_no_delay = true;
+
+   // Run the algorithm
+   auto act = fix.fsm.resume(error_code(), fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::tcp_resolve);
+   act = fix.fsm.resume(error_code(), resolver_data, fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::tcp_connect);
+   act = fix.fsm.resume(error_code(), endpoint, fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::tcp_set_no_delay);
+   act = fix.fsm.resume(error_code(), fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::ssl_handshake);
+   act = fix.fsm.resume(error_code(), fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::done);
 
    // Check logging
    fix.check_log({
@@ -405,6 +435,32 @@ void test_tcp_connect_cancel_edge()
 }
 
 // SSL handshake error
+void test_tcp_no_delay_error()
+{
+   // Setup
+   fixture fix;
+   fix.st.tcp_no_delay = true;
+
+   // Run the algorithm
+   auto act = fix.fsm.resume(error_code(), fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::tcp_resolve);
+   act = fix.fsm.resume(error_code(), resolver_data, fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::tcp_connect);
+   act = fix.fsm.resume(error_code(), endpoint, fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::tcp_set_no_delay);
+   act = fix.fsm.resume(error::empty_field, fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, error_code(error::empty_field));
+
+   // Check logging
+   fix.check_log({
+      // clang-format off
+      {logger::level::debug, "Connect: hostname resolution results: 192.168.10.1:1234, 192.168.10.2:1235"        },
+      {logger::level::debug, "Connect: TCP connect succeeded. Selected endpoint: 192.168.10.1:1234"              },
+      {logger::level::info,  "Connect: setting TCP_NODELAY failed: Expected field value is empty. [boost.redis:5]"},
+      // clang-format on
+   });
+}
+
 void test_ssl_handshake_error()
 {
    // Setup
@@ -588,6 +644,7 @@ int main()
 {
    test_tcp_success();
    test_tcp_tls_success();
+   test_tcp_tls_no_delay_success();
    test_tcp_tls_success_reconnect();
    test_unix_success();
    test_unix_success_close_error();
@@ -601,6 +658,8 @@ int main()
    test_tcp_connect_timeout();
    test_tcp_connect_cancel();
    test_tcp_connect_cancel_edge();
+
+   test_tcp_no_delay_error();
 
    test_ssl_handshake_error();
    test_ssl_handshake_timeout();

@@ -30,6 +30,7 @@ enum class transport_type
 struct redis_stream_state {
    transport_type type{transport_type::tcp};
    bool ssl_stream_used{false};
+   bool tcp_no_delay{false};
 };
 
 // What should we do next?
@@ -39,6 +40,7 @@ enum class connect_action_type
    unix_socket_connect,  // Connect to the UNIX socket
    tcp_resolve,          // Name resolution
    tcp_connect,          // TCP connect
+   tcp_set_no_delay,     // Set the TCP_NODELAY option
    ssl_stream_reset,     // Re-create the SSL stream, to discard state
    ssl_handshake,        // SSL handshake
    done,                 // Complete the async op
