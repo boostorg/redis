@@ -58,7 +58,6 @@ void test_success()
    // bools
    parse_and_check<std::optional<bool>>("#t\r\n"sv, true);
    parse_and_check<std::optional<bool>>("#f\r\n"sv, false);
-   parse_and_check<std::optional<bool>>("+t\r\n"sv, true);
 
    // strings
    parse_and_check<std::optional<std::string>>("+abc\r\n"sv, "abc"s);

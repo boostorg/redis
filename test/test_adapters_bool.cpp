@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2026 Marcelo Zimbres Silva (mzimbres@gmail.com),
+// Copyright (c) Marcelo Zimbres Silva (mzimbres@gmail.com),
 // Ruben Perez Hidalgo (rubenperez038 at gmail dot com)
 //
 // Distributed under the Boost Software License, Version 1.0. (See accompanying
@@ -37,18 +37,16 @@ void test_success()
    parse_and_check("#f\r\n"sv, false);
 }
 
-// We probably shouldn't accept this, but we do for compatibility
 void test_other_resp3_types()
 {
-   parse_and_check("+t\r\n"sv, true);
-   parse_and_check("+f\r\n"sv, false);
+   check_parse_error<bool>("+t\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<bool>("+f\r\n"sv, error::unexpected_bool_value);
 
-   parse_and_check("$1\r\nt\r\n"sv, true);
-   parse_and_check("$1\r\nf\r\n"sv, false);
+   check_parse_error<bool>("$1\r\nt\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<bool>("$1\r\nf\r\n"sv, error::unexpected_bool_value);
 
-   // We check only the first character, so these work
-   parse_and_check("+true\r\n"sv, true);
-   parse_and_check("+false\r\n"sv, false);
+   check_parse_error<bool>("+true\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<bool>("+false\r\n"sv, error::unexpected_bool_value);
 
    // TODO: should streamed strings work?
 }
@@ -71,18 +69,17 @@ void test_unrelated_resp3_types()
    // attribute
    check_parse_error<bool>("|1\r\n#t\r\n#f\r\n"sv, error::expects_resp3_simple_type);
 
-   // TODO: we only check the first character, so these fail
-   // // verbatim string
-   // check_parse_error<bool>("=5\r\ntxt:t\r\n"sv, error::unexpected_bool_value);
+   // verbatim string
+   check_parse_error<bool>("=5\r\ntxt:t\r\n"sv, error::unexpected_bool_value);
 
-   // // number
-   // check_parse_error<bool>(":1\r\n"sv, error::unexpected_bool_value);
+   // number
+   check_parse_error<bool>(":1\r\n"sv, error::unexpected_bool_value);
 
-   // // double
-   // check_parse_error<bool>(",1.0\r\n"sv, error::unexpected_bool_value);
+   // double
+   check_parse_error<bool>(",1.0\r\n"sv, error::unexpected_bool_value);
 
-   // // big number
-   // check_parse_error<bool>("(1\r\n"sv, error::unexpected_bool_value);
+   // big number
+   check_parse_error<bool>("(1\r\n"sv, error::unexpected_bool_value);
 }
 
 // A node with type boolean but containing rubbish yields an error.
@@ -94,17 +91,13 @@ void test_bad_bool()
    check_parse_error<bool>("#T\r\n"sv, error::unexpected_bool_value);
    check_parse_error<bool>("#1\r\n"sv, error::unexpected_bool_value);
 
-   // TODO: only the first character is checked, so these are accepted
-   // Accepting these may make sense for strings, but is a protocol violation for bools
-   // check_parse_error<bool>("#true\r\n"sv, error::unexpected_bool_value);
-   // check_parse_error<bool>("#ff\r\n"sv, error::unexpected_bool_value);
-   // check_parse_error<bool>("#t\0\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<bool>("#true\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<bool>("#ff\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<bool>("#t\0\r\n"sv, error::unexpected_bool_value);
 
-   // Strings are accepted for compatibility (see above), but the parser doesn't
-   // validate their contents, so an empty string reaches the bool converter
-   check_parse_error<bool>("$0\r\n\r\n"sv, error::empty_field);
-   check_parse_error<bool>("$?\r\n;0\r\n"sv, error::empty_field);
-   check_parse_error<std::optional<bool>>("$?\r\n;0\r\n"sv, error::empty_field);
+   check_parse_error<bool>("$0\r\n\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<bool>("$?\r\n;0\r\n"sv, error::unexpected_bool_value);
+   check_parse_error<std::optional<bool>>("$?\r\n;0\r\n"sv, error::unexpected_bool_value);
 }
 
 }  // namespace

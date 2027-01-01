@@ -78,18 +78,15 @@ void test_scalars()
    request req;
    req.push("SET", "adapters:int", 42);
    req.push("SET", "adapters:double", "4.12");
-   req.push("SET", "adapters:bool", "t");
    req.push("DEL", "adapters:missing");
    req.push("GET", "adapters:int");
    req.push("GET", "adapters:int");
    req.push("INCRBY", "adapters:int", 0);  // a RESP3 number
    req.push("GET", "adapters:double");
-   req.push("GET", "adapters:bool");
    req.push("GET", "adapters:int");
    req.push("GET", "adapters:missing");
 
    response<
-      ignore_t,                    // SET
       ignore_t,                    // SET
       ignore_t,                    // SET
       ignore_t,                    // DEL
@@ -97,7 +94,6 @@ void test_scalars()
       std::string,                 // GET
       long long,                   // INCRBY
       double,                      // GET
-      bool,                        // GET
       std::optional<std::string>,  // GET
       std::optional<std::string>   // GET
       >
@@ -105,13 +101,12 @@ void test_scalars()
 
    exec_request(req, resp);
 
-   BOOST_TEST_EQ(std::get<4>(resp), result<int>(42));
-   BOOST_TEST_EQ(std::get<5>(resp), result<std::string>("42"));
-   BOOST_TEST_EQ(std::get<6>(resp), result<long long>(42));
-   BOOST_TEST_EQ(std::get<7>(resp), result<double>(4.12));
-   BOOST_TEST_EQ(std::get<8>(resp), result<bool>(true));
-   BOOST_TEST_EQ(std::get<9>(resp), result<std::optional<std::string>>("42"));
-   BOOST_TEST_EQ(std::get<10>(resp), result<std::optional<std::string>>(std::nullopt));
+   BOOST_TEST_EQ(std::get<3>(resp), result<int>(42));
+   BOOST_TEST_EQ(std::get<4>(resp), result<std::string>("42"));
+   BOOST_TEST_EQ(std::get<5>(resp), result<long long>(42));
+   BOOST_TEST_EQ(std::get<6>(resp), result<double>(4.12));
+   BOOST_TEST_EQ(std::get<7>(resp), result<std::optional<std::string>>("42"));
+   BOOST_TEST_EQ(std::get<8>(resp), result<std::optional<std::string>>(std::nullopt));
 }
 
 // Aggregates: arrays, sets and maps

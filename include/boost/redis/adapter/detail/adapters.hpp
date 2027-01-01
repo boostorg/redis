@@ -80,13 +80,21 @@ struct converter<bool, false> {
    template <class String>
    static void apply(bool& t, resp3::basic_node<String> const& node, system::error_code& ec)
    {
-      // Streamed strings and empty bulks have an empty (possibly null) value.
-      if (std::empty(node.value)) {
-         ec = redis::error::empty_field;
-         return;
+      switch (node.data_type) {
+         case resp3::type::boolean:
+         {
+            if (node.value == "t") {
+               t = true;
+            } else if (node.value == "f") {
+               t = false;
+            } else {
+               ec = redis::error::unexpected_bool_value;
+            }
+         } break;
+         default:{
+            ec = redis::error::unexpected_bool_value;
+         }
       }
-
-      t = *node.value.data() == 't';
    }
 };
 
