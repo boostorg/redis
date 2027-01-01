@@ -50,9 +50,14 @@ void simple_parser::on_digit(char c, system::error_code& ec)
       case type::attribute:
       case type::map:
       {
-         // TODO: Use this to check for overflow.
-         //static constexpr std::size_t uint64_digits = (std::numeric_limits<std::uint64_t>::digits10);
-         size_ = size_ * 10 + (c - '0');
+         static constexpr std::size_t max_size = (std::numeric_limits<std::size_t>::max)();
+         auto const digit = static_cast<std::size_t>(c - '0');
+         if (size_ > (max_size - digit) / 10u) {
+            ec = error::not_a_number;
+            return;
+         }
+
+         size_ = size_ * 10u + digit;
       } break;
       case type::boolean:
       {
@@ -289,16 +294,21 @@ node_view simple_parser::handle_header(std::string_view data, system::error_code
          case type::verbatim_string:
          case type::blob_string:
          {
-            auto const view = data.substr(i, size_);
-
-            auto end = i + size_ + 2;
-            size_ = 0;
-            if (end > data.size()) {
-               size_ = end - data.size();
-               end = data.size();
+            // The header size, size_ and the trailing separator must not be
+            // added together: if that overflows to zero no bytes are consumed,
+            // and the parser commits the same element until it walks below
+            // sizes_[0].
+            if (size_ > (std::numeric_limits<std::size_t>::max)() - 2u) {
+               ec = error::incompatible_size;
+               return {};
             }
 
-            return {type_, size_, end, view};
+            auto const view = data.substr(i, size_);
+            auto const remaining = size_ + 2u;
+            auto const consumed = (std::min)(remaining, data.size() - i);
+            size_ = remaining - consumed;
+
+            return {type_, size_, i + consumed, view};
          } break;
 
          case type::doublean:
@@ -321,6 +331,11 @@ node_view simple_parser::handle_header(std::string_view data, system::error_code
          case type::attribute:
          case type::map:
          {
+            if (size_ > (std::numeric_limits<std::size_t>::max)() / 2u) {
+               ec = error::incompatible_size;
+               return {};
+            }
+
             auto const tmp = size_;
             size_ *= 2u;
             return {type_, tmp, i, {}};
@@ -442,8 +457,10 @@ bool parser::done() const noexcept
 
 void parser::commit_elem() noexcept
 {
+   BOOST_ASSERT(depth_ <= max_embedded_depth);
    --sizes_[depth_];
-   while (sizes_[depth_] == 0) {
+   // sizes_[0] is a sentinel: never walk below it, even if it reaches zero.
+   while (depth_ != 0 && sizes_[depth_] == 0) {
       --depth_;
       --sizes_[depth_];
    }
