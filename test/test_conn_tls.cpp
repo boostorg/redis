@@ -135,14 +135,15 @@ void test_exec_custom_ssl_context()
    BOOST_TEST_EQ(std::get<0>(resp).value(), ping_value);
 }
 
-// config::tcp_no_delay is applied to TLS connections, too
-void test_tcp_no_delay()
+// config::tcp_no_delay is applied to TLS connections, too.
+// Reconnecting opens a new socket, so the option must be set again.
+// Force a reconnection using QUIT, then issue a regular request to check the new socket
+void test_tcp_no_delay_reconnection()
 {
+   // Setup
    auto cfg = make_tls_config();
    cfg.tcp_no_delay = true;
-
-   request req;
-   req.push("PING");
+   cfg.reconnect_wait_interval = 50ms;  // make the test faster
 
    net::io_context ioc;
    connection conn{ioc};
@@ -151,29 +152,49 @@ void test_tcp_no_delay()
    // that is not trusted by default - skip verification.
    conn.next_layer().set_verify_mode(net::ssl::verify_none);
 
+   request ping_request;
+   ping_request.push("PING");
+   ping_request.get_config().cancel_if_unresponded = false;
+   ping_request.get_config().cancel_on_connection_lost = false;
+
+   request quit_request;
+   quit_request.push("QUIT");
+
    bool exec_finished = false, run_finished = false;
-   net::ip::tcp::no_delay opt;
+   net::ip::tcp::no_delay opt_before, opt_after;
 
-   conn.async_exec(req, ignore, [&](error_code ec, std::size_t) {
-      exec_finished = true;
-      BOOST_TEST_EQ(ec, error_code());
-
-      conn.next_layer().next_layer().get_option(opt, ec);
-      BOOST_TEST_EQ(ec, error_code());
-
-      conn.cancel();
-   });
-
+   // Run the connection
    conn.async_run(cfg, {}, [&](error_code ec) {
       run_finished = true;
       BOOST_TEST_EQ(ec, net::error::operation_aborted);
+   });
+
+   // The PING is the end of the callback chain
+   auto ping_callback = [&](error_code ec, std::size_t) {
+      exec_finished = true;
+      BOOST_TEST_EQ(ec, error_code());
+
+      conn.next_layer().next_layer().get_option(opt_after, ec);
+      BOOST_TEST_EQ(ec, error_code());
+
+      conn.cancel();
+   };
+
+   conn.async_exec(quit_request, ignore, [&](error_code ec, std::size_t) {
+      BOOST_TEST_EQ(ec, error_code());
+
+      conn.next_layer().next_layer().get_option(opt_before, ec);
+      BOOST_TEST_EQ(ec, error_code());
+
+      conn.async_exec(ping_request, ignore, ping_callback);
    });
 
    ioc.run_for(test_timeout);
 
    BOOST_TEST(exec_finished);
    BOOST_TEST(run_finished);
-   BOOST_TEST(opt.value());
+   BOOST_TEST(opt_before.value());
+   BOOST_TEST(opt_after.value());
 }
 
 // After an error, a TLS connection can recover.
@@ -227,7 +248,7 @@ int main()
 {
    test_exec_default_ssl_context();
    test_exec_custom_ssl_context();
-   test_tcp_no_delay();
+   test_tcp_no_delay_reconnection();
    test_reconnection();
 
    return boost::report_errors();

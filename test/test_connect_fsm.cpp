@@ -247,6 +247,22 @@ void test_unix_success()
    });
 }
 
+// TCP_NODELAY doesn't make sense for UNIX sockets
+void test_unix_no_delay_ignored()
+{
+   // Setup
+   fixture fix{transport_type::unix_socket};
+   fix.st.tcp_no_delay = true;
+
+   // Run the algorithm
+   auto act = fix.fsm.resume(error_code(), fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::unix_socket_close);
+   act = fix.fsm.resume(error_code(), fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::unix_socket_connect);
+   act = fix.fsm.resume(error_code(), fix.st, cancellation_type_t::none);
+   BOOST_TEST_EQ(act, connect_action_type::done);
+}
+
 // Close errors are ignored
 void test_unix_success_close_error()
 {
@@ -434,7 +450,7 @@ void test_tcp_connect_cancel_edge()
    BOOST_TEST_EQ(fix.msgs.size(), 2u);
 }
 
-// SSL handshake error
+// Errors setting TCP_NODELAY
 void test_tcp_no_delay_error()
 {
    // Setup
@@ -461,6 +477,7 @@ void test_tcp_no_delay_error()
    });
 }
 
+// SSL handshake error
 void test_ssl_handshake_error()
 {
    // Setup
@@ -647,6 +664,7 @@ int main()
    test_tcp_tls_no_delay_success();
    test_tcp_tls_success_reconnect();
    test_unix_success();
+   test_unix_no_delay_ignored();
    test_unix_success_close_error();
 
    test_tcp_resolve_error();
