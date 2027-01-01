@@ -78,9 +78,23 @@ struct converter<T, true> {
 template <>
 struct converter<bool, false> {
    template <class String>
-   static void apply(bool& t, resp3::basic_node<String> const& node, system::error_code&)
+   static void apply(bool& t, resp3::basic_node<String> const& node, system::error_code& ec)
    {
-      t = *node.value.data() == 't';
+      switch (node.data_type) {
+         case resp3::type::boolean:
+         {
+            if (node.value == "t") {
+               t = true;
+            } else if (node.value == "f") {
+               t = false;
+            } else {
+               ec = redis::error::unexpected_bool_value;
+            }
+         } break;
+         default:{
+            ec = redis::error::unexpected_bool_value;
+         }
+      }
    }
 };
 
