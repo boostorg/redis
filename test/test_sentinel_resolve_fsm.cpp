@@ -27,6 +27,7 @@ namespace asio = boost::asio;
 using detail::sentinel_resolve_fsm;
 using detail::sentinel_action;
 using detail::connection_state;
+using detail::make_sentinel_connect_params;
 using detail::tree_from_resp3;
 using boost::system::error_code;
 using boost::asio::cancellation_type_t;
@@ -665,6 +666,19 @@ void test_cancel_request_edge()
    });
 }
 
+// config::tcp_no_delay applies to Sentinels, too
+void test_connect_params_tcp_no_delay()
+{
+   config cfg;
+   const address addr{"host1", "1000"};
+
+   cfg.tcp_no_delay = true;
+   BOOST_TEST(make_sentinel_connect_params(cfg, addr).tcp_no_delay);
+
+   cfg.tcp_no_delay = false;
+   BOOST_TEST_NOT(make_sentinel_connect_params(cfg, addr).tcp_no_delay);
+}
+
 }  // namespace
 
 int main()
@@ -686,6 +700,8 @@ int main()
    test_cancel_connect_edge();
    test_cancel_request();
    test_cancel_request_edge();
+
+   test_connect_params_tcp_no_delay();
 
    return boost::report_errors();
 }
