@@ -390,8 +390,7 @@ void test_maps_error()
    check_parse_error<Map<int, int>>("%1\r\n_\r\n:1\r\n"sv, error::resp3_null);
    // TODO: I'm not convinced that this is the right error code
    check_parse_error<Map<int, int>>("%1\r\n*1\r\n:1\r\n:2\r\n"sv, error::expects_resp3_map);
-   // TODO: this should fail. Today it tries to flatten. This yields {{1, 2}, {3, 0}})
-   // check_parse_error<Map<int, int>>("%1\r\n%1\r\n:1\r\n:2\r\n:3\r\n"sv, error::nested_aggregate_not_supported);
+   check_parse_error<Map<int, int>>("%1\r\n%1\r\n:1\r\n:2\r\n:3\r\n"sv, error::expects_resp3_map);
 
    // Value parsing fails
    check_parse_error<Map<int, int>>("%1\r\n:1\r\n+abc\r\n"sv, error::not_a_number);
@@ -399,7 +398,8 @@ void test_maps_error()
    check_parse_error<Map<int, int>>("%1\r\n:1\r\n_\r\n"sv, error::resp3_null);
    // TODO: see above
    check_parse_error<Map<int, int>>("%1\r\n:1\r\n*1\r\n:2\r\n"sv, error::expects_resp3_map);
-   // check_parse_error<Map<int, int>>("%1\r\n:1\r\n%1\r\n:2\r\n:3\r\n"sv, error::nested_aggregate_not_supported);
+   // A nested map in the place of a value used to be written to end()
+   check_parse_error<Map<int, int>>("%1\r\n:1\r\n%1\r\n:2\r\n:3\r\n"sv, error::expects_resp3_map);
 
    // Unrelated RESP3 types. Use strings as keys and values because they accept all types
    using string_map = Map<std::string, std::string>;
@@ -419,12 +419,40 @@ void test_maps_error()
       "=7\r\ntxt:abc\r\n"sv,
       error::expects_resp3_map);                                               // verbatim_string
    check_parse_error<string_map>("$2\r\nab\r\n"sv, error::expects_resp3_map);  // blob_string
-   // TODO: streamed strings are accepted as if they were a map:
    // the streamed_string node has depth 1 and is not an aggregate
-   // check_parse_error<string_map>("$?\r\n;2\r\nab\r\n;2\r\ncd\r\n;0\r\n"sv, error::expects_resp3_map);  // streamed_string
+   check_parse_error<string_map>(
+      "$?\r\n;2\r\nab\r\n;2\r\ncd\r\n;0\r\n"sv,
+      error::expects_resp3_map);  // streamed_string
    check_parse_error<string_map>(
       ";2\r\nab\r\n"sv,
       error::expects_resp3_map);  // streamed_string_part
+}
+
+// In a transaction the map is an element of an array, so its depth is not zero
+template <template <class...> class Map>
+void test_maps_in_transaction()
+{
+   using map_type = Map<std::string, int>;
+
+   response<response<std::string, map_type>> resp;
+   BOOST_TEST_EQ(
+      do_parse("*2\r\n+OK\r\n%2\r\n+k1\r\n:1\r\n+k2\r\n:2\r\n"sv, resp),
+      error_code());
+   if (BOOST_TEST(std::get<0>(resp).has_value())) {
+      auto const& map = std::get<1>(std::get<0>(resp).value());
+      if (BOOST_TEST(map.has_value()))
+         BOOST_TEST(map.value() == (map_type{{"k1", 1}, {"k2", 2}}));
+   }
+
+   // Not a map
+   check_parse_error<response<std::string, map_type>>(
+      "*2\r\n+OK\r\n:1\r\n"sv,
+      error::expects_resp3_map);
+
+   // Nested map
+   check_parse_error<response<std::string, map_type>>(
+      "*2\r\n+OK\r\n%1\r\n+k1\r\n%1\r\n:1\r\n:2\r\n"sv,
+      error::expects_resp3_map);
 }
 
 }  // namespace
@@ -452,6 +480,11 @@ int main()
    test_maps_error<std::multimap>();
    test_maps_error<std::unordered_multimap>();
    test_maps_error<vector_of_pairs>();
+
+   test_maps_in_transaction<std::map>();
+   test_maps_in_transaction<std::unordered_map>();
+   test_maps_in_transaction<std::multimap>();
+   test_maps_in_transaction<std::unordered_multimap>();
 
    return boost::report_errors();
 }
