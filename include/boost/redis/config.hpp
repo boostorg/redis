@@ -388,15 +388,18 @@ struct config {
    /**
     * @brief Whether to set the `TCP_NODELAY` option, which disables Nagle's algorithm.
     *
-    * By default, the operating system might hold back a request that is sent while
-    * the responses to previous ones are pending. This can delay it by up to one round trip.
-    * Setting this value to `true` sends requests immediately, at the cost of
-    * more and smaller packets. It is useful when the server is far away and
-    * several tasks share the connection.
+    * By default, the operating system might hold back a small write until the server
+    * acknowledges the data sent before it. This usually takes up to one round trip,
+    * and longer if the server delays its acknowledgements. It can affect requests sent
+    * while the responses to previous ones are pending. When using TLS, it can also affect
+    * the first request of a connection, and requests that don't fit in a single TLS record
+    * (16 KB).
+    * Setting this value to `true` sends data immediately, at the cost of
+    * more and smaller packets.
     *
     * Ignored when using UNIX domain sockets.
     *
-    * When using Sentinel, this setting applies to masters and replicas.
+    * When using Sentinel, this setting applies to masters, replicas and Sentinels.
     */
    bool tcp_no_delay = false;
 };

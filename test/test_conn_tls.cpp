@@ -7,6 +7,7 @@
 #include <boost/redis/connection.hpp>
 #include <boost/redis/ignore.hpp>
 
+#include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/ssl/host_name_verification.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <boost/core/lightweight_test.hpp>
@@ -134,6 +135,47 @@ void test_exec_custom_ssl_context()
    BOOST_TEST_EQ(std::get<0>(resp).value(), ping_value);
 }
 
+// config::tcp_no_delay is applied to TLS connections, too
+void test_tcp_no_delay()
+{
+   auto cfg = make_tls_config();
+   cfg.tcp_no_delay = true;
+
+   request req;
+   req.push("PING");
+
+   net::io_context ioc;
+   connection conn{ioc};
+
+   // The custom server uses a certificate signed by a CA
+   // that is not trusted by default - skip verification.
+   conn.next_layer().set_verify_mode(net::ssl::verify_none);
+
+   bool exec_finished = false, run_finished = false;
+   net::ip::tcp::no_delay opt;
+
+   conn.async_exec(req, ignore, [&](error_code ec, std::size_t) {
+      exec_finished = true;
+      BOOST_TEST_EQ(ec, error_code());
+
+      conn.next_layer().next_layer().get_option(opt, ec);
+      BOOST_TEST_EQ(ec, error_code());
+
+      conn.cancel();
+   });
+
+   conn.async_run(cfg, {}, [&](error_code ec) {
+      run_finished = true;
+      BOOST_TEST_EQ(ec, net::error::operation_aborted);
+   });
+
+   ioc.run_for(test_timeout);
+
+   BOOST_TEST(exec_finished);
+   BOOST_TEST(run_finished);
+   BOOST_TEST(opt.value());
+}
+
 // After an error, a TLS connection can recover.
 // Force an error using QUIT, then issue a regular request to verify that we could reconnect
 void test_reconnection()
@@ -185,6 +227,7 @@ int main()
 {
    test_exec_default_ssl_context();
    test_exec_custom_ssl_context();
+   test_tcp_no_delay();
    test_reconnection();
 
    return boost::report_errors();
