@@ -196,7 +196,9 @@ void test_streamed_string_not_an_aggregate()
    // the streamed_string node has depth 1 and is not an aggregate, so the depth check doesn't catch it
    // check_parse_error<std::list<std::string>>(input, error::expects_resp3_aggregate);
    // check_parse_error<std::deque<std::string>>(input, error::expects_resp3_aggregate);
-   // check_parse_error<std::vector<std::string>>(input, error::expects_resp3_aggregate);
+
+   // This used to be an assertion failure
+   check_parse_error<std::vector<std::string>>(input, error::expects_resp3_aggregate);
 }
 
 // If an element fails parsing, the error is propagated

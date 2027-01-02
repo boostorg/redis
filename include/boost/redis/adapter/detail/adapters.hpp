@@ -434,6 +434,7 @@ private:
    using value_type = typename Result::value_type;
 
    typename Result::iterator current_;
+   bool header_received_ = false;  // current_ is not valid until this is true
    bool on_key_ = true;
 
    // When necessary accumulates the key before inserting.
@@ -461,7 +462,16 @@ public:
          case resp3::type::attribute:
          case resp3::type::map:
          {
+            // Nested maps are not supported. Accepting one while a value is
+            // pending would make that value be written to end(). The depth
+            // can't be used here: it is not zero for a map in a transaction.
+            if (header_received_) {
+               ec = redis::error::expects_resp3_map;
+               return;
+            }
+
             current_ = std::end(res);
+            header_received_ = true;
          } break;
          case resp3::type::null:
          case resp3::type::boolean:
@@ -476,7 +486,9 @@ public:
          case resp3::type::streamed_string:
          case resp3::type::streamed_string_part:
          {
-            if (nd.depth < 1u) {
+            // Streamed strings and the elements of a transaction have a depth
+            // of at least 1 even if they are not in a map.
+            if (nd.depth < 1u || !header_received_) {
                ec = redis::error::expects_resp3_map;
                return;
             }
@@ -580,7 +592,8 @@ public:
          } break;
          default:
          {
-            BOOST_ASSERT_MSG(false, "RESP3 type not supported.");
+            // The server can send these (e.g. a streamed string).
+            ec = redis::error::expects_resp3_aggregate;
          }
       }
    }
