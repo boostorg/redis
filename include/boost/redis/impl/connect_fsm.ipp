@@ -183,12 +183,23 @@ connect_action connect_fsm::resume(
             return ec;
          }
 
+         // Connecting opens a new socket, so this must be done every time
+         if (st.tcp_no_delay) {
+            BOOST_REDIS_YIELD(resume_point_, 6, connect_action_type::tcp_set_no_delay)
+
+            // If this failed, we can't continue, because the user asked for it explicitly
+            if (ec) {
+               log_info(*lgr_, "Connect: setting TCP_NODELAY failed: ", ec);
+               return ec;
+            }
+         }
+
          if (st.type == transport_type::tcp_tls) {
             // Mark the SSL stream as used
             st.ssl_stream_used = true;
 
             // Perform the TLS handshake
-            BOOST_REDIS_YIELD(resume_point_, 6, connect_action_type::ssl_handshake)
+            BOOST_REDIS_YIELD(resume_point_, 7, connect_action_type::ssl_handshake)
 
             // Translate error codes
             ec = translate_timeout_error(ec, cancel_state, error::ssl_handshake_timeout);

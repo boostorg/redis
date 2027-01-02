@@ -87,6 +87,13 @@ class redis_stream {
                   params.addr.tcp_address().port,
                   asio::cancel_after(obj.timer_, params.resolve_timeout, std::move(self)));
                return;
+            case connect_action_type::tcp_set_no_delay:
+            {
+               system::error_code ec;
+               obj.stream_.next_layer().set_option(asio::ip::tcp::no_delay(true), ec);
+               (*this)(self, ec);  // This is a sync action
+               return;
+            }
             case connect_action_type::ssl_stream_reset:
                obj.reset_stream();
                // this action does not require yielding. Execute the next action immediately
@@ -179,6 +186,7 @@ public:
    auto async_connect(const connect_params& params, buffered_logger& l, CompletionToken&& token)
    {
       this->st_.type = params.addr.type();
+      this->st_.tcp_no_delay = params.tcp_no_delay;
       return asio::async_compose<CompletionToken, void(system::error_code)>(
          connect_op{*this, connect_fsm{l}, params},
          token);

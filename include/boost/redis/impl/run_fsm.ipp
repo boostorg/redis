@@ -226,6 +226,7 @@ connect_params make_run_connect_params(const connection_state& st)
       st.cfg.resolve_timeout,
       st.cfg.connect_timeout,
       st.cfg.ssl_handshake_timeout,
+      st.cfg.tcp_no_delay,
    };
 }
 

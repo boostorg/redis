@@ -168,6 +168,7 @@ connect_params make_sentinel_connect_params(const config& cfg, const address& ad
       cfg.sentinel.resolve_timeout,
       cfg.sentinel.connect_timeout,
       cfg.sentinel.ssl_handshake_timeout,
+      cfg.tcp_no_delay,
    };
 }
 
