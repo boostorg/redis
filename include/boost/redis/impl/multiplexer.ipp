@@ -138,7 +138,17 @@ consume_result multiplexer::consume_impl(system::error_code& ec)
 
    BOOST_ASSERT(!reqs_.empty());
    BOOST_ASSERT(reqs_.front() != nullptr);
-   BOOST_ASSERT(reqs_.front()->get_remaining_responses() != 0);
+
+   // Requests that don't expect a response (e.g. SUBSCRIBE) stay in the queue until the
+   // entire write buffer is written, and the server may answer a later request before that.
+   // It processes requests in order, so it has already received the ones we complete here,
+   // unless this is the error of a refused SUBSCRIBE (see issue #387).
+   while (reqs_.front()->get_remaining_responses() == 0u) {
+      reqs_.front()->notify_done();
+      reqs_.pop_front();
+      BOOST_ASSERT(!reqs_.empty());
+   }
+
    BOOST_ASSERT(!reqs_.front()->is_waiting());
 
    if (!resp3::parse(parser_, data, reqs_.front()->get_adapter(), ec))
@@ -147,6 +157,7 @@ consume_result multiplexer::consume_impl(system::error_code& ec)
    if (ec) {
       reqs_.front()->notify_error(ec);
       reqs_.pop_front();
+      --unanswered_requests_;
       return consume_result::got_response;
    }
 
@@ -155,6 +166,7 @@ consume_result multiplexer::consume_impl(system::error_code& ec)
       // Done with this request.
       reqs_.front()->notify_done();
       reqs_.pop_front();
+      --unanswered_requests_;
    }
 
    return consume_result::got_response;
@@ -227,6 +239,8 @@ std::size_t multiplexer::prepare_write()
       BOOST_ASSERT(!ri->is_abandoned());
       write_buffer_ += ri->get_request().payload();
       ri->mark_staged();
+      if (ri->get_remaining_responses() != 0u)
+         ++unanswered_requests_;
       usage_.commands_sent += ri->get_request().get_commands();
    });
 
@@ -289,6 +303,7 @@ void multiplexer::cancel_on_conn_lost()
    std::for_each(std::begin(reqs_), std::end(reqs_), [](auto const& ptr) {
       return ptr->mark_waiting();
    });
+   unanswered_requests_ = 0u;
 }
 
 void multiplexer::commit_usage(bool is_push, std::size_t consumed)
@@ -326,17 +341,15 @@ bool multiplexer::is_next_push(std::string_view data) const noexcept
    if (reqs_.empty())
       return true;
 
-   // The request does not expect any response but we got one. This
-   // may happen if for example, subscribe with wrong syntax.
-   if (reqs_.front()->get_remaining_responses() == 0)
-      return true;
-
+   // No request that has been sent expects a response but we got one.
+   // This may happen if for example, subscribe with wrong syntax.
+   //
    // Added to deal with MONITOR and also to fix PR170 which
    // happens under load and on low-latency networks, where we
    // might start receiving responses before the write operation
    // completed and the request is still marked as staged and not
    // written.
-   return reqs_.front()->is_waiting();
+   return unanswered_requests_ == 0u;
 }
 
 void multiplexer::release_push_requests()
