@@ -273,6 +273,59 @@ void test_short_writes()
    BOOST_TEST(item2.elem_ptr->is_done());
 }
 
+// A request that doesn't expect a response stays in the queue until the entire
+// write buffer has been written. Requests after it may be answered before that,
+// which means that the server has already received it.
+void test_short_writes_request_without_response()
+{
+   // Setup
+   multiplexer mpx;
+   generic_response push_resp;
+   mpx.set_receive_adapter(any_adapter{push_resp});
+   test_item item1{false};
+   test_item item2{};
+   test_item item3{};
+   mpx.add(item1.elem_ptr);
+   mpx.add(item2.elem_ptr);
+   mpx.add(item3.elem_ptr);
+
+   // Write the first two requests, but not the third one
+   BOOST_TEST_EQ(mpx.prepare_write(), 3u);
+   BOOST_TEST_NOT(mpx.commit_write(item1.req.payload().size() + item2.req.payload().size()));
+
+   // The response to the second request arrives. It's not a push
+   error_code ec;
+   read(mpx, "+one\r\n");
+   auto ret = mpx.consume(ec);
+   BOOST_TEST_EQ(ret.first, consume_result::got_response);
+   BOOST_TEST_EQ(ec, error_code());
+   BOOST_TEST(item1.done);
+   BOOST_TEST(item2.done);
+   BOOST_TEST_NOT(item3.done);
+
+   // The write finishes
+   BOOST_TEST(mpx.commit_write(item3.req.payload().size()));
+   BOOST_TEST_NOT(item3.done);
+
+   // The response to the third request arrives
+   read(mpx, "+two\r\n");
+   ret = mpx.consume(ec);
+   BOOST_TEST_EQ(ret.first, consume_result::got_response);
+   BOOST_TEST_EQ(ec, error_code());
+   BOOST_TEST(item3.done);
+
+   // Each request got its own response
+   const node expected2[] = {
+      {type::simple_string, 0u, 0u, "one"},
+   };
+   check_response(item2.resp, expected2);
+   const node expected3[] = {
+      {type::simple_string, 0u, 0u, "two"},
+   };
+   check_response(item3.resp, expected3);
+   check_response(push_resp, {});
+}
+
 // The response to a request is received before its write
 // confirmation. This might happen on heavy load
 void test_request_response_before_write()
@@ -440,7 +493,7 @@ void test_push_heuristics_request_waiting()
    check_response(resp, expected);
 }
 
-// If a response is received and the first request doesn't expect a response,
+// If a response is received and none of the sent requests expects one,
 // it is interpreted as a push (e.g. SUBSCRIBE with incorrect syntax)
 void test_push_heuristics_request_without_response()
 {
@@ -465,6 +518,62 @@ void test_push_heuristics_request_without_response()
    BOOST_TEST_EQ(ret.first, consume_result::got_push);
    BOOST_TEST_EQ(ret.second, 19u);
    BOOST_TEST_EQ(resp.error().diagnostic, "ERR wrong syntax");
+}
+
+// The same, after another request has received its response
+void test_push_heuristics_request_answered()
+{
+   // Setup. The first request has already been answered
+   multiplexer mpx;
+   generic_response resp;
+   mpx.set_receive_adapter(any_adapter{resp});
+   test_item item1{};
+   test_item item2{false};
+   mpx.add(item1.elem_ptr);
+   mpx.add(item2.elem_ptr);
+   BOOST_TEST_EQ(mpx.prepare_write(), 2u);
+   error_code ec;
+   read(mpx, "+one\r\n");
+   BOOST_TEST_EQ(mpx.consume(ec).first, consume_result::got_response);
+   BOOST_TEST(item1.done);
+
+   // Response received (e.g. syntax error)
+   read(mpx, "-ERR wrong syntax\r\n");
+   auto const ret = mpx.consume(ec);
+
+   // Check
+   BOOST_TEST_EQ(ret.first, consume_result::got_push);
+   BOOST_TEST_EQ(resp.error().diagnostic, "ERR wrong syntax");
+}
+
+// A request that was sent before the connection was lost doesn't expect
+// a response until it's sent again
+void test_push_heuristics_connection_lost()
+{
+   // Setup. The request is sent, but the connection is lost
+   multiplexer mpx;
+   generic_response resp;
+   mpx.set_receive_adapter(any_adapter{resp});
+   test_item item{};
+   item.req.get_config().cancel_if_unresponded = false;
+   mpx.add(item.elem_ptr);
+   BOOST_TEST_EQ(mpx.prepare_write(), 1u);
+   BOOST_TEST(mpx.commit_write(mpx.get_write_buffer().size()));
+   mpx.cancel_on_conn_lost();
+   mpx.reset();
+
+   // Response received in the new connection
+   error_code ec;
+   read(mpx, "+Hello world\r\n");
+   auto const ret = mpx.consume(ec);
+
+   // Check
+   BOOST_TEST_EQ(ret.first, consume_result::got_push);
+   BOOST_TEST_NOT(item.done);
+   const node expected[] = {
+      {type::simple_string, 0u, 0u, "Hello world"},
+   };
+   check_response(resp, expected);
 }
 
 // We correctly reset parsing state between requests and pushes.
@@ -1015,12 +1124,15 @@ int main()
    test_several_requests();
    test_request_response_before_write();
    test_short_writes();
+   test_short_writes_request_without_response();
    test_push();
    test_push_needs_more();
    test_push_streamed_string_part_at_depth_zero();
    test_push_nested_streamed_strings();
    test_push_heuristics_no_request();
    test_push_heuristics_request_without_response();
+   test_push_heuristics_request_answered();
+   test_push_heuristics_connection_lost();
    test_push_heuristics_request_waiting();
    test_mix_responses_pushes();
    test_cancel_waiting();

@@ -224,6 +224,7 @@ private:
    std::string write_buffer_;
    std::size_t write_offset_{};  // how many bytes of the write buffer have been written?
    std::deque<std::shared_ptr<elem>> reqs_;
+   std::size_t unanswered_requests_{};  // staged or written, and still expecting a response
    resp3::parser parser_{};
    bool on_push_ = false;
    bool cancel_run_called_ = false;
